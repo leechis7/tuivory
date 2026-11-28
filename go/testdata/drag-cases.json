@@ -1,4 +1,10 @@
 {
+  "tab_pointer_layouts": [
+    {"height": 1, "title_row": 0},
+    {"height": 2, "title_row": 0},
+    {"height": 3, "title_row": 1},
+    {"height": 5, "title_row": 1}
+  ],
   "tabs": [
     {
       "id": "a",

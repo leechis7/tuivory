@@ -21,7 +21,7 @@ Draw borders on their actual panel surface. Follow [panel rules](../docs/workspa
 
 ## Foreground contrast
 
-Recheck foreground on the actual background. The nominal reference target is 4.5:1 for active text. Disabled text has a separate 2.0:1 floor to retain the muted appearance, instead of being promoted back to the active foreground. If the original foreground falls short and the surface foreground is better, use the latter while retaining semantic text/icons/markers. For example, light-16 success green on the gray panel is only about 2.82:1, so use its default black foreground.
+Recheck foreground on the actual background. The nominal reference target is 4.5:1 for active text. Disabled text has a separate 2.0:1 reference floor. Apply `Dim` when its final foreground matches the body or surface foreground. On the default surface, distinct disabled grays at 16 colors and above are rendered without `Dim`. If the original foreground falls short and the surface foreground is better, use the latter while retaining semantic text/icons/markers. For example, light-16 success green on the gray panel is only about 2.82:1, so use its default black foreground.
 
 Preserve ANSI indices rather than replacing them with RGB. Calculations use reference ANSI/xterm RGB and RGB values; they do not guarantee physical contrast on a customized terminal palette. A custom theme whose surface foreground is also inadequate still needs theme validation. Original tokens and raw-style APIs remain unchanged.
 

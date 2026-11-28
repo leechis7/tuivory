@@ -239,6 +239,44 @@ for (const flag of ["disabled", "busy", "read_only"]) {
   assert.throws(() => g.handle("submit"));
   assert.equal(g.rows.length, 2);
 }
+for (const theme of ["dark", "light", "blackwhite"]) {
+  for (const colors of ["8", "16", "256", "truecolor"]) {
+    const ids = ["a", "b", "c", "d"];
+    const display = fixture("grid-work-cases");
+    const row = {id: "r", cells: display.display_values, state: {edited: true}, cellStates: {d: {edited: true}}};
+    const g = new ui.Grid(ids.map(id => ({id, label: id, width: 7})), [row]);
+    const opts = ui.gridPreset("data");
+    opts.showCellMarkers = false;
+    g.setOptions(opts);
+    const palette = new ui.Palette(theme, colors);
+    const canvas = new ui.Canvas(40, 4, palette);
+    for (const step of display.display_steps) {
+      if (step.range_ab) g.setSelection({anchorRow: "r", anchorColumn: "a", endRow: "r", endColumn: "b"});
+      assert.ok(g.focus("r", step.focus));
+      g.draw(canvas, ui.rect(0, 0, 40, 4));
+      const geo = g.geometry(40, 4);
+      const line = canvas.lines()[1];
+      assert.ok(line.slice(0, geo.gutter).includes("*"));
+      for (const [i, span] of geo.columns.entries()) {
+        const role = step.roles[i], bg = palette.style(role).background;
+        const cue = role === "grid.active" && bg === palette.style("grid.range").background;
+        assert.equal(line.slice(span.x, span.x + span.width).trim(), (cue ? ">" : "") + (span.id === "d" ? "* " : "") + display.display_values[span.id]);
+        assert.equal(canvas.data[1][span.x].style.background, bg);
+      }
+    }
+    if (theme === "blackwhite" && colors === "8") {
+      const width = g.geometry(40, 4).gutter + 1;
+      const tiny = new ui.Canvas(width, 4, palette);
+      for (const step of display.one_cell_steps) {
+        assert.ok(g.focus("r", step.focus));
+        g.draw(tiny, ui.rect(0, 0, width, 4));
+        assert.equal(tiny.lines()[1].at(-1), step.mark);
+      }
+    }
+    assert.equal(g.copySelection().text, "A\tB");
+  }
+}
+
 for (const theme of ["dark", "light", "blackwhite"])
   for (const colors of ["8", "16", "256", "truecolor"])
     for (const ascii of [false, true]) {
@@ -258,7 +296,7 @@ for (const theme of ["dark", "light", "blackwhite"])
       }
       const c = new ui.Canvas(30, 6, new ui.Palette(theme, colors));
       g.draw(c, ui.rect(0, 0, 30, 6));
-      assert.ok(c.data[3].some((cell) => cell.style.dim));
+      assert.deepEqual(c.data[3][2].style, c.palette.textOnSurface("disabled"));
       assert.equal(g.click(4, 3, 30, 6).kind, "");
       assert.equal(g.click(4, 1, 29, 6).kind, "");
     }

@@ -46,6 +46,8 @@ TVR-15·16·30·31·32의 구현입니다. 다섯 언어가 같은 셀 단위 �
 
 [공유 사례](../design/layout-cases.json), 가중치 나머지·숨긴 중간 항목·작은 영역·원본 보존·Unicode 안내 키·상태·앱 처리형 제거, 외부 SDK/JAR/wheel/npm와 실제 PTY를 검사합니다. [검증 기록](evidence/language-layout-results.json)은 로컬·CI·dev·제품 게시 상태를 구분합니다.
 
+아래 C·C++·Java 캡처에는 이전 비활성 색상이 표시됩니다. 현재 색상은 Python·JavaScript 캡처에서 확인할 수 있습니다. [비활성 상태 가이드](disabled-states.md)
+
 | 언어 | 한글 화면 |
 | --- | --- |
 | Python | ![Python 배치](images/language-python-layout.png) |

@@ -120,10 +120,7 @@ func (v *TabView) Draw(screen tcell.Screen) {
 		edge, dash, tl, tr = "|", "-", "+", "+"
 	}
 	border, _ := TextOnSurface(v.palette, "hint", "surface")
-	titleY := y
-	if h >= 3 {
-		titleY++
-	}
+	titleY := y + tabTitleRow(h)
 	if h >= 2 {
 		drawTreeText(screen, x, titleY+1, w, 0, strings.Repeat(dash, max(0, w)), border)
 	}
@@ -256,10 +253,6 @@ func (v *TabView) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, func
 	return v.WrapMouseHandler(func(a tview.MouseAction, e *tcell.EventMouse, focus func(tview.Primitive)) (bool, tview.Primitive) {
 		x, y := e.Position()
 		left, top, w, h := v.GetInnerRect()
-		if h >= 3 {
-			top++
-			h--
-		}
 		if v.Drag != nil {
 			if a == tview.MouseLeftClick && v.suppressDragClick {
 				v.suppressDragClick = false
@@ -293,7 +286,7 @@ func (v *TabView) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, func
 				}
 			}
 		}
-		if x < left || x >= left+w || y != top || h == 0 {
+		if x < left || x >= left+w || y != top+tabTitleRow(h) || h == 0 {
 			return false, nil
 		}
 		if a == tview.MouseScrollUp {

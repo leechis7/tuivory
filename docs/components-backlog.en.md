@@ -2,6 +2,8 @@
 
 [한국어 (default)](components-backlog.md) · **English**
 
+For current package availability see [language support](languages.en.md). The issue states and test results below were recorded at the time of each milestone.
+
 Registered under TVR-7 with user approval following the 2026-10-28 MUI review. Reuse existing Tree/tabs/panels/splits/status/breadcrumbs and distinguish Go styling/example-local behavior from shared public Go/Rust components.
 
 | Order | Issue | Scope | Status |

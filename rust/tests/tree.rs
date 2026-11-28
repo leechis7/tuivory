@@ -250,3 +250,62 @@ fn twelve_palette_rendering_focus_ascii_and_wide_clipping() {
     let incomplete = Styles::from_palette(doc.palette(Theme::Dark, ColorProfile::Ansi8).unwrap());
     assert!(TreeWidget::new(&tree, &incomplete).is_err());
 }
+
+#[cfg(feature = "ratatui")]
+#[test]
+fn leaf_presentation_and_wide_pan() {
+    use ratatui::{Terminal, backend::TestBackend};
+    use tuivory::{
+        ColorProfile, Theme,
+        ratatui::{Styles, TreeWidget},
+    };
+    let tree = Tree::new(vec![
+        TreeNode {
+            id: "root".into(),
+            name: "Root".into(),
+            ..Default::default()
+        },
+        TreeNode {
+            id: "leaf".into(),
+            name: "x한B".into(),
+            secondary: "DETAIL".into(),
+            count: Some(0),
+            ..Default::default()
+        },
+    ])
+    .unwrap();
+    let styles = Styles::new(Theme::Dark, ColorProfile::Truecolor).unwrap();
+    let mut terminal = Terminal::new(TestBackend::new(24, 2)).unwrap();
+    let mut state = TreeState::default();
+    for ascii in [false, true] {
+        terminal
+            .draw(|f| {
+                let mut w = TreeWidget::new(&tree, &styles).unwrap();
+                w.ascii = ascii;
+                f.render_stateful_widget(w, f.area(), &mut state);
+            })
+            .unwrap();
+        let b = terminal.backend().buffer();
+        assert_eq!(b[(2, 1)].symbol(), if ascii { "." } else { "·" });
+        assert_eq!(b[(10, 1)].symbol(), "0");
+        assert_eq!(b[(14, 1)].symbol(), "D");
+        assert_eq!(
+            b[(14, 1)].fg,
+            styles
+                .text_on_surface("hint", "surface")
+                .unwrap()
+                .fg
+                .unwrap()
+        );
+    }
+    state.horizontal = 4;
+    terminal
+        .draw(|f| {
+            let w = TreeWidget::new(&tree, &styles).unwrap();
+            f.render_stateful_widget(w, f.area(), &mut state);
+        })
+        .unwrap();
+    let b = terminal.backend().buffer();
+    assert_eq!(b[(2, 1)].symbol(), " ");
+    assert_eq!(b[(3, 1)].symbol(), "B");
+}

@@ -47,6 +47,8 @@ Run `--demo feedback` in each integrated example. Locale, 12-palette and Unicode
 
 Checks cover [shared cases](../design/feedback-cases.json), important-notice retention, overflow, expiry, request immutability, copied sources, C expiry-result lifetime, disabled clicks, grapheme action boundaries, progress/states, external SDK/JAR/wheel/npm consumers and actual PTYs. [Evidence](evidence/language-feedback-results.json) separates local checks, CI, dev and product publication.
 
+The C, C++ and Java screenshots below show the previous disabled colors. The Python and JavaScript screenshots show the current colors. [Disabled state guide](disabled-states.en.md)
+
 | Language | English screen |
 | --- | --- |
 | Python | ![Python feedback](images/language-python-feedback-en.png) |

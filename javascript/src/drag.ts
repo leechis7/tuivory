@@ -1,6 +1,8 @@
+import { drawTreeRow } from "./tree-row.js";
+import { tabTitleRow } from "./tab-layout.js";
 import { colorContrast } from "./colors.js";
 /** Independent request-only movement. Hosts approve immutable replacements. */
-import { Tree, Tabs, Canvas, rect, cells, graphemes, clip } from "./index.js";
+import { Tree, Tabs, Canvas, rect, cells, clip } from "./index.js";
 import type { Node as TreeNode, Tab, TabCell, Rect, Style } from "./index.js";
 export class DropError extends Error {
   constructor(readonly reason: string) {
@@ -508,6 +510,7 @@ export class DragState {
       if (this.captured) this.reset("cancel");
       return null;
     }
+    const onTitleRow = p.y === tabTitleRow(p.height);
     if (p.action === "down") {
       this.reset("");
       if (p.x < 0 || p.x >= p.width || p.y < 0 || p.y >= p.height) return null;
@@ -516,7 +519,7 @@ export class DragState {
         scroll = 0,
         expanded = new Set<string>();
       if (model instanceof Tabs) {
-        if (p.y) return null;
+        if (!onTitleRow) return null;
         const preview = copyState(model, new Tabs(model.items)),
           target = preview
             .layout(p.width)
@@ -560,7 +563,7 @@ export class DragState {
       let raw: DropRequest | null = null,
         error = "outside";
       if (model instanceof Tabs) {
-        if (o.autoScroll && p.action === "move") {
+        if (onTitleRow && o.autoScroll && p.action === "move") {
           if (p.x <= 0) this.first = Math.max(0, this.first - 1);
           else if (p.x >= p.width - 1)
             this.first = Math.min(
@@ -572,7 +575,7 @@ export class DragState {
           (c) =>
             p.x >= 0 &&
             p.x < p.width &&
-            p.y === 0 &&
+            onTitleRow &&
             c.start <= p.x &&
             p.x < c.start + c.width,
         );
@@ -718,45 +721,14 @@ export class DragState {
       markerX = target
         ? target.start + (this.position === "after" ? target.width - 1 : 0)
         : Math.max(0, Math.min(r.width - 1, this.lastPointer.x));
-      markerY = Number(r.height >= 3);
+      markerY = tabTitleRow(r.height);
       marker = ascii ? "|" : "│";
     } else {
       const rows = this.treeRows(model, r.height);
       for (const [y, n] of rows
         .slice(this.scroll, this.scroll + r.height)
         .entries()) {
-        const selected = model.selected === n.id,
-          arrow = model.branches.has(n.id)
-            ? this.expanded.has(n.id)
-              ? ascii
-                ? "v"
-                : "▾"
-              : ascii
-                ? ">"
-                : "▸"
-            : " ",
-          icon = ascii ? n.ascii_icon : n.icon;
-        let text =
-          "  ".repeat(model.depth.get(n.id)!) +
-          arrow +
-          " " +
-          (icon ? icon + " " : "") +
-          (n.name ?? "");
-        if (n.secondary) text += "  " + n.secondary;
-        if (n.count !== undefined) text += " (" + n.count + ")";
-        const gs = graphemes(text);
-        let skipped = 0;
-        while (gs.length && skipped < model.horizontal)
-          skipped += cells(gs.shift()!);
-        child.write(
-          0,
-          y,
-          (selected ? "> " : "  ") +
-            clip(gs.join(""), Math.max(0, r.width - 2), true),
-          selected ? "selection" : "body",
-          focused && selected,
-          r.width,
-        );
+        drawTreeRow(model, child, 0, y, r.width, n, this.expanded.has(n.id), focused, ascii);
       }
       const i = rows.findIndex((n) => n.id === this.targetId);
       markerX = 0;

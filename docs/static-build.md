@@ -2,17 +2,11 @@
 
 **한국어 (기본)** · [English](static-build.en.md)
 
-현재 공개 릴리스는 **0.10.2**입니다. [자산과 검증](release-0.10.2.md). 아래 0.2.0/CentOS 내용은 과거 이력입니다.
+Go·Rust·C·C++는 Linux 앱의 정적 링크를 지원합니다. 실행파일을 배포할 때는 대상 아키텍처에서 실행하고 ELF 헤더에서 동적 로더와 공유 라이브러리 의존성을 검사합니다. C SDK는 소스와 헤더를, C++ SDK는 독립 헤더를 제공합니다. 최종 링크 설정은 앱이 결정합니다. 후속 언어의 실행파일 배포에도 별도 예외가 정해지기 전에는 정적 링크 원칙을 적용합니다.
 
-2026-10-29 사용자 지시에 따라 앞으로 CentOS 검증을 수행하지 않습니다. CI의 CentOS VM 단계도 제거합니다. 정적 배포 조건·ELF 검사·사용 가능한 환경의 실행 검증은 유지합니다. 아래 CentOS 명령과 기존 결과는 과거 검증의 재현 이력이며 현재 필수 절차가 아닙니다.
+Python 휠, TypeScript/JavaScript npm 패키지, Java JAR은 각 언어의 런타임에서 실행합니다. 깨끗한 환경에 패키지를 설치하고 적용 앱에서 import하거나 컴파일하여 검증합니다. Shell은 인터프리터 기반 참조 예제를 제공합니다. [언어별 설치](installation.md) · [언어별 지원 범위](languages.md)
 
-정적 실행파일은 **0.2.0**에 포함합니다. 기존 0.1.0 자산은 유지합니다. [자산·설치·검증](release-0.2.0.md).
-
-Go·Rust와 별도 예외가 없는 후속 언어의 배포 실행파일은 동적 로더·공유 라이브러리·별도 설치 언어 런타임 없이 실행해야 합니다. 이 정적 배포 대상 패키지도 적용 앱의 정적 링크를 막는 필수 네이티브 의존성을 추가하지 않습니다. 빌드 시 내려받는 Go 모듈·Rust crate는 허용하며 실행 시 외부 데이터 파일을 요구하지 않도록 공통 토큰을 내장합니다. OS 커널과 터미널은 실행 환경입니다.
-
-Python·TypeScript·JavaScript 지원은 사용자 지정 예외입니다. 일반 Python/npm 패키지와 소스 예제는 해당 언어 런타임을 사용하며 정적 배포·독립 실행파일·ELF 정적 검사·CentOS 검증을 요구하지 않습니다. 지원 런타임·버전·의존성을 문서화하고 깨끗한 외부 환경의 설치·import·실행을 검증합니다. [Python TVR-15](https://leechis7.atlassian.net/browse/TVR-15) · [TypeScript·JavaScript TVR-16](https://leechis7.atlassian.net/browse/TVR-16).
-
-Shell은 현재 인터프리터 기반 참조 예제입니다. 향후 독립 실행파일을 배포하는 경우에는 기본 정적 배포 조건을 따릅니다. 아래 빌드·ELF·CentOS 명령은 Go·Rust 정적 배포용입니다.
+CentOS 검증은 2026-10-29에 종료했습니다. 아래 CentOS 명령과 결과는 당시의 검증 기록입니다. 0.2.0 릴리스에는 Go·Rust 정적 바이너리가 포함되어 있습니다. [당시 자산·검증](release-0.2.0.md)
 
 ## 빌드
 
@@ -33,7 +27,7 @@ python3 tools/check_static_elf.py --arch arm64 bin/go/tuivory-linux-arm64 bin/ru
 python3 tools/check_showcase.py bin/go/tuivory-linux-arm64 bin/rust/tuivory-linux-arm64
 ```
 
-기존 0.9.0 자산은 보존합니다. 0.10.0부터 언어·아키텍처별 압축파일 안에 통합 실행파일 하나를 제공합니다. 한 서버에서 다른 아키텍처를 교차 빌드하지 않습니다.
+0.10.0 릴리스는 언어·아키텍처별로 실행파일을 압축해 제공했습니다. 현재 견본은 명시적으로 빌드를 요청할 때 해당 Linux 호스트용으로 만듭니다.
 
 ## 과거 CentOS 커널 검증 (현재 수행하지 않음)
 
@@ -55,7 +49,3 @@ python3 tools/check_centos74.py --kernel /tmp/tuivory-centos74-vmlinuz \
 ## 과거 0.2.0 게시 이력
 
 이 정적 빌드는 v0.2.0 태그 릴리스에 포함합니다. 기존 `v0.1.0` 릴리스의 Rust ARM64 바이너리는 GNU/glibc 2.39 의존성이 있으므로 이번 정적 산출물과 다릅니다. 기존 태그·릴리스 자산은 변경하지 않았습니다. Go의 기존 ARM64 자산은 이미 정적이지만 CentOS 7.4 x86_64용 자산은 아닙니다. 새 커밋·게시와 원격 CI 결과는 별도로 기록합니다.
-
-## 미배포 독립 언어 패키지
-
-C·C++ 예제도 Linux 네이티브 호스트용 실행파일 하나를 만들고 ELF 정적 검사를 통과합니다. C++는 Tuivory C를 링크하지 않습니다. Python/JS/Java는 일반 런타임 패키지 예외이며 Java는 JNI 없는 순수 JAR입니다. 신규 패키지는 기존 공개 0.11.1에 포함되지 않습니다. [제공 범위·검증](languages.md).

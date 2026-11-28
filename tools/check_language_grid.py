@@ -4,7 +4,60 @@ import argparse,json,os,shutil,subprocess,tempfile
 from pathlib import Path
 from check_languages import ROOT,quote,run
 from build_language import build
-from ansi_cells import read_cells
+from ansi_cells import disabled_style, reference_palette, read_cells
+
+
+def display_fixture():
+    return json.loads((ROOT / 'design/grid-work-cases.json').read_text())
+
+
+def display_source(language):
+    setup = {
+        'cpp': '''auto r = row("r", "A", "B");
+r.cells["c"]=VALUE_C; r.cells["d"]="D"; r.state.edited=true; r.cell_states["d"].edited=true;
+Grid g({column("a",7),column("b",7),column("c",7),column("d",7)}, std::vector<GridRecord>{r});
+auto opts=grid_preset("data"); opts.show_cell_markers=false; g.set_options(opts);''',
+        'java': '''var r = row("r", "A", "B");
+r.cells.put("c",VALUE_C); r.cells.put("d","D"); r.state.edited=true;
+var changed=new State(); changed.edited=true; r.cellStates.put("d",changed);
+var g=new Grid(List.of(column("a",7),column("b",7),column("c",7),column("d",7)),List.of(r));
+var opts=gridPreset("data"); opts.showCellMarkers=false; g.setOptions(opts);''',
+        'c': '''TuiGridColumn cols[]={column("a",7),column("b",7),column("c",7),column("d",7)};
+TuiGridCell cells[]={{.column_id="a",.text="A"},{.column_id="b",.text="B"},{.column_id="c",.text=VALUE_C},{.column_id="d",.text="D",.state={.edited=1}}};
+TuiGridRecord row={.id="r",.state={.edited=1},.cells=cells,.cell_count=4};
+TuiGrid*g=tui_grid_new(cols,4,&row,1); TuiGridOptions opts;
+assert(g && tui_grid_preset("data",&opts)==TUI_OK); opts.show_cell_markers=0; assert(tui_grid_configure(g,&opts)==TUI_OK);''',
+    }
+    select = {
+        'cpp': 'g.set_selection(GridRange{"r","a","r","b"});',
+        'java': 'g.setSelection(new GridRange("r","a","r","b"));',
+        'c': 'assert(tui_grid_set_selection(g,&(TuiGridRange){"r","a","r","b"})==TUI_OK);',
+    }
+    focus = {'cpp': 'assert(g.focus("r",ID));', 'java': 'check(g.focus("r",ID));',
+             'c': 'assert(tui_grid_focus(g,"r",ID));'}
+    draw = {'cpp': r'''Canvas screen(WIDTH,4,Palette(THEME,DEPTH)); g.draw(screen,{0,0,WIDTH,4}); std::cout<<NAME<<"\n"<<screen.ansi()<<"\nEND\n";''',
+            'java': r'''var screen=new Canvas(WIDTH,4,new Palette(THEME,DEPTH)); g.draw(screen,new Rect(0,0,WIDTH,4)); System.out.print(NAME+"\n"+screen.ansi()+"\nEND\n");''',
+            'c': '''TuiCanvas*screen=tui_canvas_new(WIDTH,4,THEME,DEPTH); assert(screen && tui_grid_draw(g,screen,(TuiRect){0,0,WIDTH,4},1,0)==TUI_OK); frame(screen,NAME); tui_canvas_free(screen);'''}
+    fixture = display_fixture()
+    def emit_frame(width, theme, depth, name):
+        frame = draw[language].replace('WIDTH', str(width)).replace('THEME', quote(theme)).replace('DEPTH', quote(depth)).replace('NAME', quote(name))
+        return '{' + frame + '}'
+
+    out = ['{', setup[language].replace('VALUE_C', quote(fixture['display_values']['c']))]
+    for index, step in enumerate(fixture['display_steps']):
+        if step['range_ab']:
+            out.append(select[language])
+        out.append(focus[language].replace('ID', quote(step['focus'])))
+        for theme in ('dark', 'light', 'blackwhite'):
+            for depth in ('8', '16', '256', 'truecolor'):
+                name = f'DISPLAY|{index}|{theme}|{depth}'
+                out.append(emit_frame(40, theme, depth, name))
+    for index, step in enumerate(fixture['one_cell_steps']):
+        out.append(focus[language].replace('ID', quote(step['focus'])))
+        out.append(emit_frame(3, 'blackwhite', '8', f'ONECELL|{index}'))
+    if language == 'c':
+        out.append('tui_grid_free(g);')
+    return '\n'.join(out + ['}'])
 
 
 def cpp_source():
@@ -51,7 +104,8 @@ def cpp_source():
 """)
     for theme in ('dark','light','blackwhite'):
         for colors in ('8','16','256','truecolor'):
-            out.append('{auto g=model();auto o=grid_preset("data").with_density("comfortable");g.set_options(o);g.set_cell_info([](const GridRecord&r,auto){GridCellInfo i;i.state.disabled=r.id=="r2";return i;});for(int w:{0,1,4,12,30}){Canvas c(w,6,Palette('+quote(theme)+','+quote(colors)+'));g.draw(c,{0,0,w,6});assert(!c.cursor);for(auto line:c.data)for(auto cell:line)if(cell.owner>=0)assert(cells(line[cell.owner].text)>1);}Canvas c(30,6,Palette('+quote(theme)+','+quote(colors)+'));g.draw(c,{0,0,30,6});assert(c.data[3][2].style.dim);assert(g.click(4,3,30,6).kind.empty());assert(g.click(4,1,29,6).kind.empty());std::cout<<"PALETTE|'+theme+'|'+colors+'\\n"<<c.ansi()<<"\\nEND\\n";}')
+            out.append('{auto g=model();auto o=grid_preset("data").with_density("comfortable");g.set_options(o);g.set_cell_info([](const GridRecord&r,auto){GridCellInfo i;i.state.disabled=r.id=="r2";return i;});for(int w:{0,1,4,12,30}){Canvas c(w,6,Palette('+quote(theme)+','+quote(colors)+'));g.draw(c,{0,0,w,6});assert(!c.cursor);for(auto line:c.data)for(auto cell:line)if(cell.owner>=0)assert(cells(line[cell.owner].text)>1);}Canvas c(30,6,Palette('+quote(theme)+','+quote(colors)+'));g.draw(c,{0,0,30,6});assert(c.data[3][2].style.sgr()==c.palette.text_on_surface("disabled").sgr());assert(g.click(4,3,30,6).kind.empty());assert(g.click(4,1,29,6).kind.empty());std::cout<<"PALETTE|'+theme+'|'+colors+'\\n"<<c.ansi()<<"\\nEND\\n";}')
+    out.append(display_source('cpp'))
     out.append('return 0;}')
     return '\n'.join(out)
 
@@ -97,7 +151,8 @@ def java_source():
 """)
     for theme in ('dark','light','blackwhite'):
         for colors in ('8','16','256','truecolor'):
-            out.append('{var g=model();var o=gridPreset("data").withDensity("comfortable");g.setOptions(o);g.setCellInfo((r,col)->{var i=new GridCellInfo();i.state.disabled=r.id.equals("r2");return i;});for(int w:new int[]{0,1,4,12,30}){var c=new Canvas(w,6,new Palette('+quote(theme)+','+quote(colors)+'));g.draw(c,new Rect(0,0,w,6));check(c.cursorX<0);for(var line:c.data)for(var cell:line)if(cell.owner>=0)check(cells(line[cell.owner].text)>1);}var c=new Canvas(30,6,new Palette('+quote(theme)+','+quote(colors)+'));g.draw(c,new Rect(0,0,30,6));check(c.data[3][2].style.dim());check(g.click(4,3,30,6).kind().isEmpty());check(g.click(4,1,29,6).kind().isEmpty());System.out.print("PALETTE|'+theme+'|'+colors+'\\n"+c.ansi()+"\\nEND\\n");}')
+            out.append('{var g=model();var o=gridPreset("data").withDensity("comfortable");g.setOptions(o);g.setCellInfo((r,col)->{var i=new GridCellInfo();i.state.disabled=r.id.equals("r2");return i;});for(int w:new int[]{0,1,4,12,30}){var c=new Canvas(w,6,new Palette('+quote(theme)+','+quote(colors)+'));g.draw(c,new Rect(0,0,w,6));check(c.cursorX<0);for(var line:c.data)for(var cell:line)if(cell.owner>=0)check(cells(line[cell.owner].text)>1);}var c=new Canvas(30,6,new Palette('+quote(theme)+','+quote(colors)+'));g.draw(c,new Rect(0,0,30,6));check(c.data[3][2].style.equals(c.palette.textOnSurface("disabled","surface")));check(g.click(4,3,30,6).kind().isEmpty());check(g.click(4,1,29,6).kind().isEmpty());System.out.print("PALETTE|'+theme+'|'+colors+'\\n"+c.ansi()+"\\nEND\\n");}')
+    out.append(display_source('java'))
     out.append('}}')
     return '\n'.join(out)
 
@@ -149,19 +204,44 @@ int main(void){
     for theme in ('dark','light','blackwhite'):
         for colors in ('8','16','256','truecolor'):
             out.append('{TuiGrid*g=model();TuiGridOptions o;assert(tui_grid_preset("data",&o)==TUI_OK&&tui_grid_density(&o,"comfortable")==TUI_OK&&tui_grid_configure(g,&o)==TUI_OK&&tui_grid_set_cell_info(g,info,NULL)==TUI_OK);int widths[]={0,1,4,12,30};for(size_t i=0;i<5;i++){int w=widths[i];TuiCanvas*c=tui_canvas_new(w,6,'+quote(theme)+','+quote(colors)+');assert(c&&tui_grid_draw(g,c,(TuiRect){0,0,w,6},1,0)==TUI_OK);tui_canvas_free(c);}TuiCanvas*c=tui_canvas_new(30,6,'+quote(theme)+','+quote(colors)+');assert(c&&tui_grid_draw(g,c,(TuiRect){0,0,30,6},1,0)==TUI_OK);assert(!*tui_grid_click(g,4,3,30,6).kind&&!*tui_grid_click(g,4,1,29,6).kind);frame(c,"PALETTE|'+theme+'|'+colors+'");tui_canvas_free(c);tui_grid_free(g);}')
+    out.append(display_source('c'))
     out.append('return 0;}')
     return '\n'.join(out)
+
+def validate_state_frame(frame, name):
+    _, index, theme, depth = name.split('|')
+    fixture = display_fixture()
+    step = fixture['display_steps'][int(index)]
+    palette = reference_palette(theme, depth)
+    line = ''.join(frame[x, 1][0] for x in range(40))
+    assert line[:2].startswith('*'), (name, line)
+    for n, (column, role) in enumerate(zip('abcd', step['roles'])):
+        x = 2 + n * 8
+        background = palette[role]['background']
+        cue = role == 'grid.active' and background == palette['grid.range']['background']
+        text = ('>' if cue else '') + ('* ' if column == 'd' else '') + fixture['display_values'][column]
+        assert line[x:x+7].strip() == text, (name, column, line)
+        assert frame[x, 1][2] == background, (name, column, frame[x, 1])
+
 
 def validate_output(output):
     frames=0
     for block in output.split('\nEND\n'):
         if not block.strip():continue
         name,ansi=block.split('\n',1);frame=read_cells(ansi);frames+=1
-        if name.startswith('CURSOR|'):assert '\x1b[?25h' in ansi,name
+        if name.startswith('DISPLAY|'):
+            validate_state_frame(frame, name)
+        elif name.startswith('ONECELL|'):
+            step = display_fixture()['one_cell_steps'][int(name.split('|')[1])]
+            assert frame[2, 1][0] == step['mark'], (name, frame[2, 1])
+        elif name.startswith('CURSOR|'):assert '\x1b[?25h' in ansi,name
         else:
             assert name.startswith('PALETTE|') and '\x1b[?25h' not in ansi,name
-            assert frame[2,3][4],name
-    assert frames==23,frames
+            _, theme, colors = name.split('|')
+            assert frame[2,3][1:6] == disabled_style(reference_palette(theme, colors)),name
+    fixture = display_fixture()
+    assert frames == 23 + 12 * len(fixture['display_steps']) + len(fixture['one_cell_steps']), frames
+    return frames
 
 
 def source(language):
@@ -178,7 +258,7 @@ def main():
         if lang=='java':
             shutil.copy2(artifact,base/'tuivory.jar');src=base/'GridCases.java';src.write_text(java_source())
             run(['javac','--release','17','-encoding','UTF-8','-Xlint:all','-Werror','-cp',base/'tuivory.jar',src],base)
-            validate_output(subprocess.check_output(['java','-cp',str(base/'tuivory.jar')+os.pathsep+str(base),'GridCases'],cwd=base,text=True))
+            frames = validate_output(subprocess.check_output(['java','-cp',str(base/'tuivory.jar')+os.pathsep+str(base),'GridCases'],cwd=base,text=True))
         else:
             shutil.copytree(ROOT/lang/'include',base/'include');src=base/('grid.c'if lang=='c'else'grid.cpp');src.write_text(c_source()if lang=='c'else cpp_source())
             flags=['cc'if lang=='c'else'c++','-std=c11'if lang=='c'else'-std=c++17','-Wall','-Wextra','-Werror','-I',base/'include',src]
@@ -187,6 +267,6 @@ def main():
             if lang=='c':
                 shutil.copy2(ROOT/'.cache/native/c/libtuivory.a',base/'libtuivory.a');flags+=[base/'libtuivory.a']
             run(flags+['-static','-o',base/'isolated'],base)
-            validate_output(subprocess.check_output([base/'isolated'],cwd=base,text=True))
-    print(lang+': shared TSV/cursor, host approvals, virtual source, stable view and 23 actual ANSI frames passed')
+            frames = validate_output(subprocess.check_output([base/'isolated'],cwd=base,text=True))
+    print(f'{lang}: shared TSV/cursor, host approvals, virtual source, stable view and {frames} actual ANSI frames passed')
 if __name__=='__main__':main()

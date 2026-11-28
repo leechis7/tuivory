@@ -37,7 +37,7 @@ body/hint/disabled/info/success/warning/error는 평문 역할입니다. 일반 
 
 field, selection, edited, header, editor, button/button.focus의 명시적 역할 배경은 보존합니다. 선택·수정 상태에 의한 배경도 유지합니다. 원본 `Palette.style` / C `tui_style`은 역할의 원래 스타일을 반환합니다. Python/TS/C++의 기존 배경 보존 인수는 역할 그대로 그리는 저수준 호출에 사용할 수 있습니다. `write_style/writeStyle`은 전달받은 글자·배경·속성을 정확히 그리며 대비를 추정하지 않습니다.
 
-평문을 바탕에 연결할 때 전경 대비 목표는 ANSI/xterm 참조 RGB 기준 일반 4.5:1, 비활성 2.0:1입니다. 원래 전경이 목표에 부족하고 표면 전경이 더 잘 보이면 표면 전경을 사용합니다. 비활성은 Dim과 일반 굵기를 유지하며 포커스 밑줄을 붙이지 않습니다. 예를 들어 light/16의 success를 surface에 올리면 녹색 대신 검정 전경을 사용합니다. 선택·수정 상태에 같은 보정을 적용해 상태 배경을 지우지 않습니다.
+평문을 바탕에 연결할 때 전경 대비 목표는 ANSI/xterm 참조 RGB 기준 일반 4.5:1, 비활성 2.0:1입니다. 원래 전경이 목표에 부족하고 표면 전경이 더 잘 보이면 표면 전경을 사용합니다. 비활성 글자는 일반 굵기로 그립니다. 최종 전경이 일반 본문이나 해당 표면의 전경과 같으면 `Dim`을 적용합니다. 예를 들어 기본 라이트 16색은 회색 전경(8)과 밝은 회색 바탕(7)을 쓰고 `Dim`은 끕니다. 예를 들어 light/16의 success를 surface에 올리면 녹색 대신 검정 전경을 사용합니다. 선택·수정 상태에 같은 보정을 적용해 상태 배경을 지우지 않습니다.
 
 ANSI 인덱스를 실제 RGB 출력으로 바꾸지 않습니다. 계산만 참조 RGB를 사용합니다. 사용자 터미널이 팔레트를 바꾸면 실제 대비가 다를 수 있으며, 표면 자체의 전경까지 부적절하면 이 보정이 목표 대비를 보장하지 않습니다. 테마 원본을 수정하지 않고 사용할 바탕에 맞춘 스타일을 만듭니다.
 
@@ -52,6 +52,8 @@ C의 `TuiSurface.role=NULL`은 surface입니다. `TuiSurfacePainter(context,chil
 통합 `--demo surface`는 s로 panel/editor/field/focused button 바탕을 순환합니다. 일반·보조·정상·비활성 문구, 선택·수정 상태와 읽기 전용 값이 각 바탕에서 어떻게 그려지는지 보여줍니다. 이 예제는 스타일 비교용이며 입력 편집·포커스 순서는 앱이 별도로 연결합니다. Java는 s/quit 뒤 Enter를 누르는 고정 크기 줄 입력 예제입니다.
 
 [공유 사례](../design/surface-cases.json)는 알려진 대비 보정, 비활성 표시와 원본 스타일 보존을 다룹니다. C/C++·Java는 12팔레트×4표면의 실제 ANSI 셀 버퍼를 읽어 문구·테두리·중첩 컨테이너·정확한 원본 스타일 배경을 검사합니다. [검증 기록](evidence/language-surfaces-results.json)은 로컬 검사·GitHub CI·dev·제품 게시 상태를 구분합니다. 네 raw 예제의 실제 40열 resize와 Java API의 좁은 영역 검사를 구분합니다.
+
+아래 C·C++·Java 캡처에는 이전 비활성 색상이 표시됩니다. 현재 색상은 Python·JavaScript 캡처에서 확인할 수 있습니다. [비활성 상태 가이드](disabled-states.md)
 
 | 언어 | 한글 화면 |
 | --- | --- |

@@ -21,13 +21,13 @@ Extend the shared package when a generic capability is missing, then import it f
 
 ## Actual support
 
-The current public release is v0.9.0 and includes TVR-22–26; the [support audit](component-audit.en.md) records earlier implementation stages.
+Use the [language support table](languages.en.md) to find component availability and APIs. The [initial support audit](component-audit.en.md) records the introduction of the Go and Rust components.
 
 - **Focus**: `FocusStack` navigates host-supplied orders/scopes. It does not determine the application's overall Tab order or replace tview/Ratatui event loops. [API](focus.en.md)
 - **Tabs**: separate active/focused state, long titles/overflow, edited/closable indicators and requests already exist. This does not imply SQL/session ownership. [API](workspace.en.md)
-- **Menus**: v0.2.0 uses flat `ListModel` items. The [Menu API] available since 0.3.0(menus.en.md) adds hierarchical groups/entry/return, a menu bar, single-popup geometry and original-context return requests. Hosts choose groups, eligibility and actual commands.
+- **Menus**: v0.2.0 uses flat `ListModel` items. The [Menu API](menus.en.md), available since 0.3.0, adds hierarchical groups/entry/return, a menu bar, single-popup geometry and original-context return requests. Hosts choose groups, eligibility and actual commands.
 - **Help**: `Help` prioritizes supplied shortcut descriptions. Whole help screens/contents/global key registration belong to hosts. [API](layout.en.md)
-- **Grid**: TVR-17 options/presets extend the same shared Grid. Hosts connect DB operations, transactions and actual exports. [Unreleased API](grid.en.md)
+- **Grid**: TVR-17 options/presets extend the same shared Grid. Hosts connect DB operations, transactions and actual exports. [Grid API](grid.en.md)
 
 ## Same components, different host policy
 
@@ -59,7 +59,7 @@ A subsequent user request adds nested menus through [shared Menu](menus.en.md). 
 
 ## Layout execution and new controls
 
-Current public release is 0.9.0. 0.6.0 TVR-22–25 [controls/containers](controls.en.md) let the SDK execute surfaces, controls, editing, row/column/grid/layer placement, rendering and common input forwarding. Hosts declare screen structure/slots/content/global keys and business approvals/actions. Earlier host-layout wording means declarative placement choices, not reimplementing a layout engine. 0.7.0 TVR-26 provides SDK compatibility paths and checks public examples for direct backend imports while retaining backend type identity and app business responsibilities. Historical version evidence above is not current installation guidance.
+0.6.0 TVR-22–25 [controls/containers](controls.en.md) let the SDK execute surfaces, controls, editing, row/column/grid/layer placement, rendering and common input forwarding. Hosts declare screen structure/slots/content/global keys and business approvals/actions. Earlier host-layout wording means declarative placement choices, not reimplementing a layout engine. 0.7.0 TVR-26 provides SDK compatibility paths and checks public examples for direct backend imports while retaining backend type identity and app business responsibilities. Historical version evidence above is not current installation guidance.
 
 0.7.0 TVR-26 adds SDK-only Go/Rust UI composition, shared input/byte-span conversion and terminal lifetime. [API mappings, examples and availability](ui-facade.en.md).
 

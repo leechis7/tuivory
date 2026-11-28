@@ -2,6 +2,13 @@
 
 [한국어 (default)](CHANGELOG.md) · **English**
 
+## 0.12.7
+
+- All seven SDKs distinguish the current row from the selected range. A `>` marks the current cell when its background matches the range. Row edits use the gutter, and individual edited cells keep their `*` in the simple preset.
+- Tab clicks, drag starts and drops use the title row. Trees align leaf markers, count and description order, hint styling and horizontal scrolling across wide characters.
+- Disabled text uses `Dim` according to its final surface. On the default surface, 8-color profiles use `Dim`, and richer profiles keep a distinct gray foreground.
+- The [design guide](docs/design-guide.en.md) covers color, state, cell width, input and component checks. Both languages now include corrected installation, API and release guidance.
+
 ## 0.12.6
 
 - TVR-35: Added an opt-in to leave the first cell of the right popup shadow untouched and kept the bottom corner continuous over brighter backdrops in all seven SDKs.

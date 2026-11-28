@@ -1,8 +1,8 @@
 """Actual PTY interaction checks for the independent popup example hosts."""
 import fcntl,os,re,struct,termios,time
-from ansi_cells import complete_frame,read_cells
+from ansi_cells import complete_frame,disabled_style,read_cells,reference_palette
 
-def check_popup_example(language,demo,lang,ascii,master,slave,process,captured,screen,drain):
+def check_popup_example(language,demo,lang,theme,colors,ascii,master,slave,process,captured,screen,drain):
     def visible():return '\n'.join(''.join(row)for row in screen.rows[:24])
     def frame():
         deadline=time.monotonic()+5
@@ -58,10 +58,11 @@ def check_popup_example(language,demo,lang,ascii,master,slave,process,captured,s
                 if at>=0:return positions[at][0],y
             raise AssertionError((language,'Cancel invisible',visible()))
         deadline=time.monotonic()+5
+        expected = disabled_style(reference_palette(theme, colors))
         while True:
             cells=frame();x,y=locate()
-            if cells.get((x,y),('',None,None,None,False))[4]:break
-            assert time.monotonic()<deadline,(language,'disabled Cancel has no Dim',cells.get((x,y)))
+            if cells.get((x,y), ())[1:6] == expected:break
+            assert time.monotonic()<deadline,(language,'disabled Cancel style',cells.get((x,y)))
         mouse(x,y);assert 'Host accepted:'not in visible()and'앱이 수락한 요청:'not in visible(),(language,'disabled click accepted')
         cancel();assert 'Host accepted:'not in visible()and'앱이 수락한 요청:'not in visible(),(language,'disabled cancel accepted')
         send('x',b'x')

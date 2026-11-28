@@ -6,6 +6,19 @@ TVR-28 moves these records from root `evidence/` to `docs/evidence/`. Commands, 
 
 Distinguish calculations, simulations, and actual terminal observations. Mark unverified items as unverified. Use synthetic data instead of actual hostnames, accounts, passwords, or business data.
 
+## Design-guide regressions after 0.12.6
+
+On 2026-11-21 the working tree based on `e2ab5ae` was checked on Linux ARM64. Go checks read cells after `Show()`, Rust checks read the Ratatui output buffer, and the other SDKs check Canvas or ANSI output. These are local results for this change.
+
+| Area | Behavior and result |
+| --- | --- |
+| Grid in seven SDKs | Each SDK rendered four focus and range steps across twelve palettes, then a one-column-wide empty cell and an edited cell in monochrome 8-color. All 350 outputs passed. [Shared data](../../design/grid-work-cases.json) · [Monochrome view](../images/grid-range-blackwhite-8-en.png) |
+| Tabs and trees | At heights 1, 2, 3 and 5, only the title row accepted a tab drag or drop. Tree checks covered leaves, a zero count, secondary text, selection, focus, horizontal panning through a Korean character and preview rows. [Pointer cases](../../design/drag-cases.json) · [Tree guide](../tree.en.md) |
+| Disabled text | Checks inspected foreground, background, weight, Dim and underline on the default and alternate surfaces. C, C++ and Java each passed twelve palettes on four surfaces, for 144 ANSI frames. [Surface cases](../../design/surface-cases.json) |
+| Terminal interaction | Python and JavaScript ran from source. Grid, document, syntax, dialog, surface, drag, workspace and tree were exercised in Korean light 16-color, English monochrome 8-color ASCII, and Korean dark True Color. All 48 PTY scenarios passed. |
+
+Brightness on physical terminals with user palettes and fonts was not measured. This records the uncommitted local change before GitHub CI and release.
+
 ```text
 Rule/component ID:
 Guide/theme/adapter version or commit:

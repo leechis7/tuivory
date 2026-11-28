@@ -313,7 +313,7 @@ func TestTabTitleRowReceivesClicksInCompactAndOutlinedLayouts(t *testing.T) {
 	doc, _ := ui.CandidateTokens()
 	raw, _ := doc.Palette("dark", "256")
 	palette, _ := ui.Resolve(raw)
-	for _, height := range []int{1, 3} {
+	for _, height := range []int{1, 2, 3, 5} {
 		tabs, _ := ui.NewTabs([]ui.TabItem{{ID: "a", Title: "Overview"}, {ID: "b", Title: "한글", Closable: true}})
 		state := &ui.TabState{Active: "a", Focused: "b"}
 		v, err := ui.NewTabView(tabs, state, palette)
@@ -328,7 +328,7 @@ func TestTabTitleRowReceivesClicksInCompactAndOutlinedLayouts(t *testing.T) {
 		layout := tabs.Layout(state, 40)
 		active, candidate := layout.Cells[0], layout.Cells[1]
 		y := 2
-		if height == 3 {
+		if height >= 3 {
 			y++
 		}
 		cells, width, _ := screen.GetContents()
@@ -342,12 +342,36 @@ func TestTabTitleRowReceivesClicksInCompactAndOutlinedLayouts(t *testing.T) {
 		click := func(x, row int) {
 			v.MouseHandler()(tview.MouseLeftClick, tcell.NewEventMouse(2+x, row, 0, 0), focus)
 		}
-		if height == 3 {
-			click(candidate.Start+1, y-1)
-			click(candidate.Start+1, y+1)
-			if got.Kind != "" || state.Active != "a" {
-				t.Fatalf("decorative rows handled a click: %+v", got)
+		v.Drag = &ui.DragState{}
+		var drop *ui.DropRequest
+		v.OnDrop = func(r ui.DropRequest) { drop = &r }
+		mouse := func(action tview.MouseAction, x, y int) {
+			v.MouseHandler()(action, tcell.NewEventMouse(2+x, y, 0, 0), focus)
+		}
+		for row := 2; row < 2+height; row++ {
+			if row != y {
+				click(candidate.Start+1, row)
+				if got.Kind != "" || state.Active != "a" {
+					t.Fatalf("height %d decorative row %d activated a tab", height, row)
+				}
 			}
+			mouse(tview.MouseLeftDown, active.Start+1, row)
+			if v.Drag.Captured() != (row == y) {
+				t.Fatalf("height %d captured on wrong row %d", height, row)
+			}
+			v.Drag.Cancel()
+			mouse(tview.MouseLeftDown, active.Start+1, y)
+			target := candidate.Start + candidate.Width - 1
+			mouse(tview.MouseMove, target, row)
+			if v.Drag.Allowed != (row == y) {
+				t.Fatalf("height %d preview on wrong row %d", height, row)
+			}
+			drop = nil
+			mouse(tview.MouseLeftUp, target, row)
+			if (drop != nil) != (row == y) || (drop != nil && drop.TargetID != "b") {
+				t.Fatalf("height %d drop on row %d: %+v", height, row, drop)
+			}
+			mouse(tview.MouseLeftClick, target, row) // toolkit's synthetic click after release
 		}
 		click(candidate.Start+uniseg.StringWidth(candidate.Text)-2, y)
 		if got.Kind != "close" || got.ID != "b" || state.Active != "a" {

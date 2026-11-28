@@ -193,7 +193,13 @@ impl GridWidget<'_> {
 }
 impl Widget for GridWidget<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let rows = self.model.layout(area.width.into(), area.height.into());
+        let active = self.styles.role("grid.active").expect("grid active role");
+        let range = self.styles.role("grid.range").expect("grid range role");
+        let rows = self.model.layout_with_cue(
+            area.width.into(),
+            area.height.into(),
+            active.bg == range.bg,
+        );
         RowsWidget {
             rows: &rows,
             styles: self.styles,

@@ -135,9 +135,44 @@ class GridWork(unittest.TestCase):
                                 if cell.continuation:self.assertGreater(cells(row[cell.owner].text),1)
                         self.assertIsNone(c.cursor)
                     c=Canvas(30,6,Palette(theme,colors));g.draw(c,Rect(0,0,30,6))
-                    self.assertTrue(any(cell.style.dim for cell in c.data[3]))
+                    self.assertEqual(c.data[3][2].style,c.palette.text_on_surface('disabled'))
                     self.assertEqual(g.click(4,3,30,6).kind,'')
                     self.assertEqual(g.click(4,1,29,6).kind,'')
+
+    def test_current_range_and_dirty_state_in_drawn_cells(self):
+        fixture = json.loads((ROOT / 'design/grid-work-cases.json').read_text())
+        for theme in ('dark', 'light', 'blackwhite'):
+            for colors in ('8', '16', '256', 'truecolor'):
+                palette = Palette(theme, colors)
+                canvas = Canvas(40, 4, palette)
+                edited = ControlState(edited=True)
+                row = Record('r', fixture['display_values'], edited, {'d': edited})
+                grid = Grid([Column(k, k, 7) for k in 'abcd'], [row])
+                options = grid_preset('data')
+                options.show_cell_markers = False
+                grid.set_options(options)
+                for step in fixture['display_steps']:
+                    if step['range_ab']:
+                        grid.set_selection(GridRange('r', 'a', 'r', 'b'))
+                    self.assertTrue(grid.focus('r', step['focus']))
+                    grid.draw(canvas, Rect(0, 0, 40, 4))
+                    geo = grid.geometry(40, 4)
+                    text = canvas.lines()[1]
+                    self.assertIn('*', text[:geo.gutter])
+                    for span, role in zip(geo.columns, step['roles']):
+                        value = text[span.x:span.x+span.width].strip()
+                        current_cue = role == 'grid.active' and palette.style(role).background == palette.style('grid.range').background
+                        expected = ('>' if current_cue else '') + ('* ' if span.id == 'd' else '') + fixture['display_values'][span.id]
+                        self.assertEqual(value, expected, (theme, colors, step))
+                        self.assertEqual(canvas.data[1][span.x].style.background, palette.style(role).background)
+                if (theme, colors) == ('blackwhite', '8'):
+                    width = grid.geometry(40, 4).gutter + 1
+                    tiny = Canvas(width, 4, palette)
+                    for step in fixture['one_cell_steps']:
+                        self.assertTrue(grid.focus('r', step['focus']))
+                        grid.draw(tiny, Rect(0, 0, width, 4))
+                        self.assertEqual(tiny.lines()[1][-1], step['mark'])
+                self.assertEqual(grid.copy_selection().text, 'A\tB')
 
     def test_pins_pan_and_view_selection_stable_ids(self):
         g=Grid([Column('a',width=3,pin='left'),Column('b',width=5),Column('c',width=3,pin='right')],[Record('r',{'a':'A','b':'a한bc','c':'C'})])

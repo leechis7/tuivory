@@ -2,24 +2,23 @@
 
 [한국어 (기본)](README.md) · **English**
 
-GitHub Release provides the 0.12.6 package. See the [release notes](../docs/release-0.12.6.en.md) for download and installation.
+The Java SDK provides reusable TUI components, an independent cell buffer, semantic styles and input handling. The host owns screen composition, global focus and application actions.
 
-All five languages provide installable/importable packages and independent Canvas, Tree/workspace, text/forms, collections, menus, feedback, layout, popups, documents, syntax, data grids, drag and drop, input decoding and optional terminal APIs. Data grids include [pointer and range selection](../docs/language-grid.en.md). The epics remain open.
+## Use in an application
 
-Implementations and runtimes are independent. No other Tuivory language implementation, FFI/JNI, subprocess engine or native bridge is required. Only design data/specifications/fixtures/build-time tools are shared. C++ does not call Tuivory C. TS emits JavaScript and declarations from one implementation.
+Compile using JDK 17 or newer and run on JVM 17 or newer. Add the release JAR to the application classpath. The public entry point is `import static io.tuivory.Tuivory.*;`.
 
-Runtime / build: JDK 17+ (build); JVM 17+ (run).
+[Download and installation](../docs/installation.en.md) · [Component APIs](../docs/languages.en.md) · [Grid selection and editing](../docs/language-grid.en.md)
+
+## Run the source example
+
+From a repository checkout, run the following commands.
 
 ```sh
 make build-java
+java -jar .cache/packages/java/tuivory-0.12.7.jar --demo tree --lang en
 ```
 
-Commands run from the repository root unless shown otherwise.
+The default example accepts a command followed by Enter. The optional POSIX raw session uses the system’s `stty` and `/dev/tty`. Use `--snapshot` for noninteractive output and `--ascii`, `--theme` or `--colors` to compare presentation.
 
-```sh
-java -jar .cache/packages/java/tuivory-0.12.6.jar --demo tree --lang en
-```
-
-Use `--snapshot` for noninteractive output and `--ascii`, `--theme`, `--colors` to select presentation. C/C++ Tree examples use w/s/a/d plus Enter; component examples use arrows and their displayed keys. The default Java example uses command names followed by Enter. Applications may opt into the provided POSIX raw session, which requires OS stty and /dev/tty. Python/JS examples have opt-in terminal sessions; hosts otherwise own terminal lifecycle and global focus.
-
-[Support/API/verification](../docs/languages.en.md) · [Examples](../docs/examples.en.md) · [TVR-32](https://leechis7.atlassian.net/browse/TVR-32)
+[Examples](../docs/examples.en.md) · [TVR-32](https://leechis7.atlassian.net/browse/TVR-32)

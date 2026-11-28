@@ -1,32 +1,14 @@
 # Tuivory documentation
 
-[한국어 (default)](README.md) · **English**
+[한국어 (기본)](README.md) · **English**
 
-0.11.0: [grid editing and data work](grid-workspace.en.md). Available from 0.11.0.
+Tuivory is a TUI component library for terminal applications. To start using it, install the package for your language and choose a component. To reproduce the same appearance and interactions across languages, start with the design guide.
 
-**Do not use 0.10.1:** [Withdrawal and upgrade](withdrawn-versions.en.md). Use 0.10.2 or later.
+| What you need | Where to look |
+| --- | --- |
+| Installation, packages and supported languages | [Quick start](installation.en.md) · [Language support](languages.en.md) |
+| Color, state, cell width and input | [Design guide](design-guide.en.md) · [Host and component responsibilities](component-boundary.en.md) |
+| Component usage, APIs and runnable examples | [Components](components.en.md) · [API reference](api/README.en.md) · [Examples](examples.en.md) |
+| Validation and distribution | [Development and checks](development.en.md) · [Current release 0.12.7](release-0.12.7.en.md) · [Changelog](../CHANGELOG.en.md) |
 
-0.10.0 TVR-7: [responsive Go Modal](modals.en.md) wraps long buttons inside narrow terminals. Modal is an SDK adapter embedding its backend, an exception to raw alias identity. Included in 0.10.0.
-0.10.0 TVR-18: [opt-in Go/Rust tab/tree drag and drop](drag-drop.en.md), immutable host-approved movement requests, captured outside input, cancellation and keyboard alternatives. Available starting with 0.10.0.
-
-**0.9.1 TVR-27:** [Unified example executables](examples.en.md) provide one file per language, built only for the current Linux host architecture. Select examples with `--demo tree`, `--demo menu`, `--demo syntax`, etc.
-
-**0.9.0 TVR-24:** [optional Oracle SQL/PLSQL analysis, common tokens and editor migration](syntax.en.md). Go uses one root import; Rust opts in with syntax-sql.
-
-**0.10.0:** compose Go UI through `github.com/leechis7/tuivory/go` alone. Existing `/ui` and `/terminal` paths remain compatible. [Single import and name mappings](ui-facade.en.md).
-
-Current release: **0.12.6**. Start with installation, choose a component, then consult its API.
-
-- [Installation](installation.en.md)
-- [Component guides](components.en.md)
-- [API reference](api/README.en.md)
-- [Design guide](design-guide.en.md)
-- [Examples](examples.en.md)
-- [Responsibilities](component-boundary.en.md)
-- [Development and history](development.en.md)
-
-[Current release](release-0.12.6.en.md)
-
-0.7.0 TVR-26 adds SDK-only Go/Rust UI composition, shared input/byte-span conversion and terminal lifetime. [API mappings, examples and availability](ui-facade.en.md).
-
-[Independent Python·TypeScript/JavaScript·C·C++·Java support](languages.en.md): unreleased package/Tree verification work. Each implementation/runtime is independent; the existing 0.11.1 release is unchanged.
+If you use 0.10.1, follow the [withdrawal and upgrade instructions](withdrawn-versions.en.md).

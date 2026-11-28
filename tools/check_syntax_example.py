@@ -1,7 +1,7 @@
 """Inspect source highlighting, caching and failure recovery in actual example PTYs."""
 import fcntl,json,os,struct,termios,time
 from pathlib import Path
-from ansi_cells import complete_frame,read_cells
+from ansi_cells import disabled_style, complete_frame,read_cells
 ROOT=Path(__file__).resolve().parents[1]
 def check_syntax_example(language,lang,theme,colors,ascii,master,slave,process,captured,screen,drain):
  palette=json.loads((ROOT/'design/tokens/candidate.json').read_text())['palettes'][theme+'-'+colors]
@@ -32,8 +32,10 @@ def check_syntax_example(language,lang,theme,colors,ascii,master,slave,process,c
  def key(value):send(value,value.encode())
  def keyword(active=True,surface='editor',disabled=False):
   x,y=token('SELECT');cell=frame()[x,y];assert cell[2]==palette[surface]['background'],(language,'syntax token background',cell)
-  assert cell[4]==disabled,(language,'syntax disabled Dim',cell)
-  if disabled:return
+  if disabled:
+   assert cell[1:6] == disabled_style(palette, surface),(language,'disabled syntax style',cell)
+   return
+  assert not cell[4],(language,'enabled syntax style',cell)
   if not active:assert not cell[3]and not cell[5]and not cell[6],(language,'stale syntax attributes',cell)
   elif theme=='dark'and colors=='8':assert cell[1]=='3'and cell[3]and cell[5]and not cell[6],(language,'dark8 accent',cell)
   elif theme=='blackwhite':assert cell[5]and not cell[3],(language,'monochrome keyword',cell)
@@ -52,9 +54,9 @@ def check_syntax_example(language,lang,theme,colors,ascii,master,slave,process,c
  key('f');status('on',5);keyword()
  key('s');wait(lambda:frame()[token('SELECT')][2]==palette['edited']['background'],'search overrides syntax')
  key('s');keyword()
- key('x');wait(lambda:frame()[token('SELECT')][4],'disabled syntax text');assert b'\x1b[?25h'not in trailer(),(language,'disabled cursor leak')
+ key('x');wait(lambda:frame()[token('SELECT')][1:6] == disabled_style(palette, 'editor'),'disabled syntax text');assert b'\x1b[?25h'not in trailer(),(language,'disabled cursor leak')
  send('click 3 2',b'\x1b[<0;4;3M');send('insert Z',b'Z');assert 'Z'not in visible(),(language,'disabled source edit accepted');status('on',5)
- key('x');wait(lambda:not frame()[token('SELECT')][4],'enabled syntax text');keyword()
+ key('x');wait(lambda:frame()[token('SELECT')][1:6] != disabled_style(palette, 'editor'),'enabled syntax text');keyword()
  key('v');wait(lambda:frame()[token('SELECT')][2]==palette['surface']['background'],'viewer actual surface');assert b'\x1b[?25h'not in trailer(),(language,'viewer cursor leak')
  key('v');keyword()
  if language!='java':

@@ -19,6 +19,28 @@ def cpp_model(kind):
 
 def cpp_source():
     out=['#include "tuivory.hpp"','#include <cassert>','#include <iostream>','using namespace tuivory;','int main(){']
+    for case in F['tab_pointer_layouts']:
+        out.append('{ int height=%d, title=%d;' % (case['height'], case['title_row']) + r'''
+            Tabs tabs({{"a", "A"}, {"b", "B"}});
+            DragState drag(true);
+            Canvas canvas(20, height);
+            drag.draw(tabs, canvas, {0, 0, 20, height});
+            auto pointer = [&](std::string action, int x, int y) {
+                return drag.pointer(tabs, {action, x, y, 20, height});
+            };
+            for (int y=0; y<height; ++y) {
+                assert((canvas.lines()[y].find('A') != std::string::npos) == (y == title));
+                pointer("down", 3, y);
+                assert(drag.captured() == (y == title));
+                drag.cancel();
+                pointer("down", 3, title);
+                pointer("move", 11, y);
+                assert(drag.allowed == (y == title));
+                auto drop = pointer("up", 11, y);
+                assert(drop.has_value() == (y == title));
+                if (drop) assert(drop->target_id == "b");
+            }
+        }''')
     for case in F['cases']:
         out.append('{'+cpp_model(case['kind'])+'auto before=drag_revision(m);assert(before=='+quote(F['tab_revision_hex'if case['kind']=='tabs'else'tree_revision_hex'])+');DragOptions options;options.locked={'+','.join(quote(v)for v in case.get('locked',[]))+'};bool rejected=false;')
         args=','.join(quote(case[k])for k in ['source','target','position'])
@@ -81,6 +103,25 @@ def java_model(kind):
 
 def java_source():
     out=['import static io.tuivory.Tuivory.*;','import java.util.*;','public class DragCases {public static void main(String[] args){']
+    for case in F['tab_pointer_layouts']:
+        out.append('{ int height=%d, title=%d;' % (case['height'], case['title_row']) + r'''
+            var tabs = new Tabs(List.of(new Tab("a","A"), new Tab("b","B")));
+            var drag = new DragState(true);
+            var canvas = new Canvas(20, height);
+            drag.draw(tabs, canvas, new Rect(0, 0, 20, height), true, false);
+            for (int y=0; y<height; ++y) {
+                assert canvas.lines().get(y).contains("A") == (y == title);
+                drag.pointer(tabs, new DragPointer("down", 3, y, 20, height));
+                assert drag.captured() == (y == title);
+                drag.cancel();
+                drag.pointer(tabs, new DragPointer("down", 3, title, 20, height));
+                drag.pointer(tabs, new DragPointer("move", 11, y, 20, height));
+                assert drag.allowed == (y == title);
+                var drop = drag.pointer(tabs, new DragPointer("up", 11, y, 20, height));
+                assert (drop != null) == (y == title);
+                if (drop != null) assert drop.targetId().equals("b");
+            }
+        }''')
     for case in F['cases']:
         out.append('{'+java_model(case['kind'])+'var before=dragRevision(m);assert before.equals('+quote(F['tab_revision_hex'if case['kind']=='tabs'else'tree_revision_hex'])+');var options=new DragOptions();options.locked=List.of('+','.join(quote(v)for v in case.get('locked',[]))+');boolean rejected=false;')
         args=','.join(quote(case[k])for k in ['source','target','position'])
@@ -122,6 +163,37 @@ def c_source():
          'static int policy(void*c,const TuiDropRequest*r){(void)r;return *(int*)c;}',
          'static int reenter(void*c,const TuiDropRequest*r){(void)r;assert(tui_drag_cancel(c)==TUI_INVALID);return 0;}',
          'int main(void){']
+    for case in F['tab_pointer_layouts']:
+        out.append('{ int height=%d, title=%d;' % (case['height'], case['title_row']) + r'''
+            TuiTab items[] = {{"a","A",0,0,0}, {"b","B",0,0,0}};
+            TuiTabs *tabs = tui_tabs_new(items, 2);
+            TuiDragState *drag = tui_drag_new(1);
+            TuiCanvas *canvas = tui_canvas_new(20, height, "dark", "256");
+            assert(tui_drag_tabs_draw(drag, tabs, canvas, (TuiRect){0,0,20,height}, 1, 0) == TUI_OK);
+            for (int y=0; y<height; ++y) {
+                char *line = tui_canvas_line(canvas, y);
+                assert((strchr(line, 'A') != NULL) == (y == title));
+                tui_string_free(line);
+                TuiDropRequest *drop = NULL;
+                TuiDragPointer p = {"down", 3, y, 20, height};
+                assert(tui_drag_tabs_pointer(drag, tabs, p, NULL, NULL, NULL, &drop) == TUI_OK);
+                assert(tui_drag_view(drag).captured == (y == title));
+                assert(tui_drag_cancel(drag) == TUI_OK);
+                p.y = title;
+                assert(tui_drag_tabs_pointer(drag, tabs, p, NULL, NULL, NULL, &drop) == TUI_OK);
+                p.action = "move"; p.x = 11; p.y = y;
+                assert(tui_drag_tabs_pointer(drag, tabs, p, NULL, NULL, NULL, &drop) == TUI_OK);
+                assert(tui_drag_view(drag).allowed == (y == title));
+                p.action = "up";
+                assert(tui_drag_tabs_pointer(drag, tabs, p, NULL, NULL, NULL, &drop) == TUI_OK);
+                assert((drop != NULL) == (y == title));
+                if (drop) assert(!strcmp(drop->target_id, "b"));
+                tui_drop_request_free(drop);
+            }
+            tui_canvas_free(canvas);
+            tui_drag_free(drag);
+            tui_tabs_free(tabs);
+        }''')
     for case in F['cases']:
         kind=case['kind'];prefix='tui_tabs_'if kind=='tabs'else'tui_tree_'
         out.append('{'+c_model(kind)+'char before[17],after[17];assert('+prefix+'drag_revision(m,before)==TUI_OK);assert(!strcmp(before,'+quote(F['tab_revision_hex'if kind=='tabs'else'tree_revision_hex'])+'));const char*reason="";TuiDragOptions options={0};')

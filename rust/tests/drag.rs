@@ -323,6 +323,68 @@ fn localized_drag_snapshots() {
 fn fixture() -> serde_json::Value {
     serde_json::from_str(include_str!("data/drag-cases.json")).unwrap()
 }
+#[test]
+fn tab_drag_only_hits_title_row() {
+    let (tabs, _) = models();
+    let mut state = TabState::default();
+    let mut drag = DragState::default();
+    let target = &tabs.layout(&mut state, 60).cells[2];
+    let x = (target.start + target.width - 1) as i32;
+    for case in fixture()["tab_pointer_layouts"].as_array().unwrap() {
+        let height = case["height"].as_u64().unwrap() as usize;
+        let title = case["title_row"].as_i64().unwrap() as i32;
+        #[cfg(feature = "ratatui")]
+        {
+            use tuivory::{
+                ColorProfile, Theme,
+                ui::{
+                    Terminal,
+                    backend::TestBackend,
+                    components::{Styles, TabsWidget},
+                    layout::Rect,
+                },
+            };
+            let styles = Styles::new(Theme::Dark, ColorProfile::Ansi8).unwrap();
+            let mut terminal = Terminal::new(TestBackend::new(60, height as u16)).unwrap();
+            terminal
+                .draw(|frame| {
+                    frame.render_stateful_widget(
+                        TabsWidget::new(&tabs, &styles).unwrap(),
+                        Rect::new(0, 0, 60, height as u16),
+                        &mut state,
+                    )
+                })
+                .unwrap();
+            for y in 0..height as u16 {
+                let cell = &terminal.backend().buffer()[((target.start + 2) as u16, y)];
+                assert_eq!(cell.symbol() == "C", i32::from(y) == title);
+            }
+        }
+        let mut pointer = |d: &mut DragState, action, x, y| {
+            let p = DragPointer {
+                action,
+                x,
+                y,
+                width: 60,
+                height,
+            };
+            tabs.drag(&mut state, d, p, &DragOptions::default(), None)
+        };
+        for y in 0..height as i32 {
+            pointer(&mut drag, DragAction::Down, 3, y);
+            assert_eq!(drag.captured(), y == title);
+            drag.cancel();
+            pointer(&mut drag, DragAction::Down, 3, title);
+            pointer(&mut drag, DragAction::Move, x, y);
+            assert_eq!(drag.allowed, y == title);
+            let drop = pointer(&mut drag, DragAction::Up, x, y);
+            assert_eq!(
+                drop.as_ref().map(|r| r.target_id.as_str()),
+                (y == title).then_some("c")
+            );
+        }
+    }
+}
 fn models() -> (Tabs, Tree) {
     let f = fixture();
     let tabs = Tabs::new(
@@ -773,7 +835,10 @@ fn physical_drag_feedback_and_restyle() {
                         width: 30,
                         height: 8,
                     },
-                    &DragOptions::default(),
+                    &DragOptions {
+                        hover_expand: true,
+                        ..DragOptions::default()
+                    },
                     None,
                 );
                 tree.drag(
@@ -786,7 +851,10 @@ fn physical_drag_feedback_and_restyle() {
                         width: 30,
                         height: 8,
                     },
-                    &DragOptions::default(),
+                    &DragOptions {
+                        hover_expand: true,
+                        ..DragOptions::default()
+                    },
                     None,
                 );
                 terminal
@@ -804,6 +872,11 @@ fn physical_drag_feedback_and_restyle() {
                     terminal.backend().buffer()[(0, 5)].symbol(),
                     if ascii { "+" } else { "↳" }
                 );
+                assert_eq!(
+                    terminal.backend().buffer()[(4, 5)].symbol(),
+                    if ascii { "v" } else { "▾" }
+                );
+                assert!(!state.expanded.contains("c"));
                 assert_eq!(state.selected, "a1");
             }
         }

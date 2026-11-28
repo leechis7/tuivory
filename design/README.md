@@ -2,12 +2,6 @@
 
 **한국어 (기본)** · [English](README.en.md)
 
-0.10.0 TVR-18: [Go/Rust 탭·트리 드래그 앤 드롭](../docs/drag-drop.md)은 기본 끄기이며 앱 승인 후 불변 모델 적용, 영역 밖 캡처·취소·키보드 대안을 제공합니다. 0.10.0부터 제공합니다.
-
-**0.9.0 TVR-24:** [선택적 Oracle SQL/PLSQL 분석·공통 토큰·편집기 전환](../docs/syntax.md)을 제공합니다. Go는 루트 한 번만 import하고 Rust는 syntax-sql 기능으로 선택합니다.
-
-**0.8.0:** Go UI를 `github.com/leechis7/tuivory/go` 하나로 구성합니다. 기존 하위 경로는 호환용으로 유지합니다. [단일 import·이름 대응](../docs/ui-facade.md).
-
 상태: 초안. Tuivory는 앱에서 재사용할 수 있는 TUI 컴포넌트와 스타일을 제공합니다. 이 명세는 패키지 간 일관된 테마·색상 프로필·컴포넌트 상태 구현을 위한 공통 기준입니다. 이 디렉터리의 명세와 [공통 토큰](tokens/README.md)은 언어와 독립적으로 관리합니다. 제품 정식 버전이나 외부 표준을 선언하지 않습니다.
 
 ## 명세의 범위
@@ -49,17 +43,17 @@
 
 오버레이와 그림자의 양쪽 가로 경계에서 두 칸 문자가 잘리면 전체 grapheme을 공백 처리하고 바깥 스타일을 보존합니다. 호스트가 배경을 다시 그리며, 검사는 출력 반영 이후 버퍼를 확인합니다. [Go 구현과 검증 범위](../docs/overlay-drawing.md).
 
-[TVR-17 그리드 옵션·우선순위·원문/호스트 경계](../docs/grid.md): 한 Go/Rust 코어의 simple/data 프리셋이며 0.4.0에 포함합니다.
+[TVR-17 그리드 옵션·우선순위·원문/호스트 경계](../docs/grid.md): 한 Go/Rust 코어의 simple/data 프리셋이며 0.3.0에 포함합니다.
 
 [컴포넌트와 앱의 책임](../docs/component-boundary.md)을 따릅니다. 예제 화면·키맵은 호스트가 선택한 조합이며 필수 앱 프레임워크가 아닙니다.
 
-[공통 메뉴](../docs/menus.md): Go/Rust 계층·메뉴 바·뒤로가기·단축키/비활성·팝업·호출 문맥 요청과 DB 없는 한영 실행 예제. 기존 v0.2.0 태그에는 없는 0.4.0에 포함합니다.
+Go·Rust의 계층 메뉴는 0.3.0부터 메뉴 바, 하위 메뉴 탐색, 호출 위치 복귀를 지원합니다. [공통 메뉴](../docs/menus.md) · [다섯 독립 SDK의 메뉴 API](../docs/language-menu.md)
 
 [표면·글자 배경 규칙](surfaces.md): 평문 바탕 상속, 명시적 상태 배경 보존, 대비 보정과 언어별 연결 API의 기준입니다.
 
 [비활성 상태와 12팔레트 비교](../docs/disabled-states.md): 일반 비활성 접두사 제거, 회색/Dim 전경, 입력 차단과 한영 실행 예제.
 
-[API 지원 상태·Deprecated·전환 안내](../docs/api-lifecycle.md) · [공개 API 중복 점검](../docs/api-overlap-audit.md): 미배포 변경의 대상·대체 방법·배포/제거 계획을 구분합니다.
+[API 지원 상태·Deprecated·전환 안내](../docs/api-lifecycle.md) · [공개 API 중복 점검](../docs/api-overlap-audit.md)에서 각 API의 지원 상태, 첫 배포 버전, 대체 방법을 확인할 수 있습니다.
 
 0.5.0 TVR-19는 기본 끄기의 공통 팝업 그림자를 제공합니다. `off/auto/solid/dim`, 카드와 그림자를 포함한 위치 계산, 그림자를 제외한 입력 판정과 두 칸 문자 경계 보호를 지원합니다. 앱이 배경 다시 그리기와 열기·닫기를 결정합니다. [API·실행 예제·12팔레트 화면](../docs/popup-shadows.md).
 
@@ -69,4 +63,10 @@
 
 0.10.2 TVR-29는 auto/solid를 오른쪽 1칸·아래 반 줄로 통일하고 실제 배경 대비·반 블록 모서리·ASCII 점을 적용합니다. 배치에서는 1행을 예약하며 그림자 셀의 배경 글자를 대체하고 입력은 받지 않습니다. Dim은 셀 전체 호환 모드로 유지합니다. 0.10.0 이하 태그에는 이전 표현이 남습니다.
 
-[Python·TypeScript/JavaScript·C·C++·Java 독립 지원](../docs/languages.md): 미배포 패키지·Tree 검증 작업입니다. 구현과 런타임은 언어별로 독립적이며 기존 공개 0.11.1은 유지합니다.
+Python·TypeScript/JavaScript·C·C++·Java의 독립 SDK는 0.12.0부터 배포합니다. [언어별 지원 범위](../docs/languages.md) · [설치 안내](../docs/installation.md)
+
+0.10.0 TVR-18: [Go/Rust 탭·트리 드래그 앤 드롭](../docs/drag-drop.md)은 기본 끄기이며 앱 승인 후 불변 모델 적용, 영역 밖 캡처·취소·키보드 대안을 제공합니다. 0.10.0부터 제공합니다.
+
+**0.9.0 TVR-24:** [선택적 Oracle SQL/PLSQL 분석·공통 토큰·편집기 전환](../docs/syntax.md)을 제공합니다. Go는 루트 한 번만 import하고 Rust는 syntax-sql 기능으로 선택합니다.
+
+**0.8.0:** Go UI를 `github.com/leechis7/tuivory/go` 하나로 구성합니다. 기존 하위 경로는 호환용으로 유지합니다. [단일 import·이름 대응](../docs/ui-facade.md).

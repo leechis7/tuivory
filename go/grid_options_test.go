@@ -1,6 +1,8 @@
 package tuivory_test
 
 import (
+	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -387,6 +389,116 @@ func TestGridRowDraftOutput(t *testing.T) {
 	for i := 0; i < g.Geometry(40, 8).Gutter; i++ {
 		if r, _, _, _ := s.GetContent(i, 1); r == '-' || r == '−' {
 			t.Fatal("cleared deletion still visible")
+		}
+	}
+}
+
+func TestGridSharedDisplayStates(t *testing.T) {
+	var fixture struct {
+		Values map[string]string              `json:"display_values"`
+		Narrow []struct{ Focus, Mark string } `json:"one_cell_steps"`
+		Steps  []struct {
+			Focus   string
+			RangeAB bool `json:"range_ab"`
+			Roles   []string
+		} `json:"display_steps"`
+	}
+	raw, err := os.ReadFile("testdata/grid-work-cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	row := ui.GridRecord{ID: "r", Cells: fixture.Values, State: ui.ControlState{Edited: true}}
+	var columns []ui.GridColumn
+	for _, id := range []string{"a", "b", "c", "d"} {
+		columns = append(columns, ui.GridColumn{ID: id, Label: id, Width: 7})
+	}
+	for _, theme := range []string{"dark", "light", "blackwhite"} {
+		for _, depth := range []string{"8", "16", "256", "truecolor"} {
+			source, _ := ui.NewMemoryRows([]ui.GridRecord{row})
+			g, err := ui.NewGrid(columns, source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts, _ := ui.GridPreset("data")
+			opts.ShowCellMarkers = false
+			g.SetOptions(opts)
+			g.SetCellInfo(func(_ ui.GridRecord, c ui.GridColumn) ui.GridCellInfo {
+				return ui.GridCellInfo{State: ui.ControlState{Edited: c.ID == "d"}}
+			})
+			doc, _ := ui.CandidateTokens()
+			tokens, _ := doc.Palette(theme, depth)
+			palette, _ := ui.Resolve(tokens)
+			v, err := ui.NewGridView(g, palette, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			screen := drawingScreen(t)
+			screen.SetSize(64, 4)
+			v.SetRect(0, 0, 64, 4)
+			for _, step := range fixture.Steps {
+				if step.Focus == "b" && palette["grid.active"].BG == palette["grid.range"].BG {
+					opts.ShowCellMarkers = true // The default data preset also reserves '>' for the current cell.
+					if err := g.SetOptions(opts); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if step.RangeAB {
+					g.SelectRange(ui.GridRange{AnchorRow: "r", AnchorColumn: "a", EndRow: "r", EndColumn: "b"})
+				}
+				if !g.Focus("r", step.Focus) {
+					t.Fatal(step.Focus)
+				}
+				v.Draw(screen)
+				screen.Show()
+				buf, _, _ := screen.GetContents()
+				geo := g.Geometry(64, 4)
+				read := func(x, width int) string {
+					var b strings.Builder
+					for _, cell := range buf[64+x : 64+x+width] {
+						b.WriteString(string(cell.Runes))
+					}
+					return strings.TrimSpace(b.String())
+				}
+				if !strings.Contains(read(0, geo.Gutter), "*") {
+					t.Fatal("missing row marker")
+				}
+				for i, span := range geo.Columns {
+					role := step.Roles[i]
+					_, bg, _ := buf[64+span.Start].Style.Decompose()
+					want := fixture.Values[span.ID]
+					if span.ID == "d" {
+						want = "* " + want
+					}
+					if role == "grid.active" && palette[role].BG == palette["grid.range"].BG {
+						want = ">" + want
+					}
+					if got := read(span.Start, span.Width); got != want || bg != palette[role].BG {
+						t.Fatalf("%s/%s focus=%s column=%s: %q %v, want %q %v", theme, depth, step.Focus, span.ID, got, bg, want, palette[role].BG)
+					}
+				}
+			}
+			if theme == "blackwhite" && depth == "8" {
+				w := g.Geometry(64, 4).Gutter + 1
+				screen.SetSize(w, 4)
+				v.SetRect(0, 0, w, 4)
+				for _, step := range fixture.Narrow {
+					if !g.Focus("r", step.Focus) {
+						t.Fatal(step.Focus)
+					}
+					v.Draw(screen)
+					screen.Show()
+					buf, _, _ := screen.GetContents()
+					if got := string(buf[w*2-1].Runes); got != step.Mark {
+						t.Fatalf("one-cell column %s: got %q, want %q", step.Focus, got, step.Mark)
+					}
+				}
+			}
+			if got := g.Handle("copy_range", 4).Text; got != "A\tB" {
+				t.Fatal(got)
+			}
 		}
 	}
 }

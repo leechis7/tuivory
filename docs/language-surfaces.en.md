@@ -37,7 +37,7 @@ body/hint/disabled/info/success/warning/error are plain text roles. Ordinary wri
 
 Explicit field, selection, edited, header, editor, button/button.focus role backgrounds are preserved, including selected/edited control states. Original `Palette.style` / C `tui_style` returns the original role style. Python/TS/C++ retain their existing background-preservation argument for low-level raw-role calls. `write_style/writeStyle` paints exactly the supplied foreground/background/attributes without contrast inference.
 
-Binding plain text targets reference ANSI/xterm RGB contrast of 4.5:1 normally and 2.0:1 for disabled text. When the original foreground falls below its target and the surface foreground is better, the latter is used. Disabled text retains Dim and normal weight and receives no focus underline. For example, light/16 success text on surface uses black instead of green. Selected/edited states retain their explicit backgrounds rather than being flattened by this correction.
+Binding plain text targets reference ANSI/xterm RGB contrast of 4.5:1 normally and 2.0:1 for disabled text. When the original foreground falls below its target and the surface foreground is better, the latter is used. Disabled text uses normal weight. Apply `Dim` when its final foreground matches the body or surface foreground. For example, the default light 16-color surface uses gray (8) on silver (7) with `Dim` off. For example, light/16 success text on surface uses black instead of green. Selected/edited states retain their explicit backgrounds rather than being flattened by this correction.
 
 ANSI indices are not converted to RGB output; only calculations use reference RGB. A user terminal can redefine its palette, changing physical contrast. If the surface's own foreground is unsuitable, this correction cannot guarantee the target. It builds styles for the chosen background without modifying theme data.
 
@@ -52,6 +52,8 @@ A NULL `TuiSurface.role` selects surface. C `TuiSurfacePainter(context,child)` r
 Integrated `--demo surface` cycles panel/editor/field/focused button backgrounds with s. It shows ordinary/secondary/success/disabled text, selected/edited states and a read-only value. This example compares styles; hosts connect input editing and focus order separately. Java uses fixed-size line input with s/quit followed by Enter.
 
 [Shared cases](../design/surface-cases.json) cover known contrast corrections, disabled cues and original-style preservation. C/C++ and Java read actual ANSI cell buffers for 12 palettes×4 surfaces to check text, borders, nested containers and exact raw backgrounds. The [evidence record](evidence/language-surfaces-results.json) distinguishes local checks, GitHub CI, dev and product publication. Actual 40-column resizing in four raw examples is distinguished from narrow Java API checks.
+
+The C, C++ and Java screenshots below show the previous disabled colors. The Python and JavaScript screenshots show the current colors. [Disabled state guide](disabled-states.en.md)
 
 | Language | English screen |
 | --- | --- |

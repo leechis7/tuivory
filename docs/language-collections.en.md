@@ -48,6 +48,8 @@ Choose `--demo list` or `--demo picker` in each unified example, with the common
 
 Checks cover [shared cases](../design/collections-cases.json), all 1,585 case mappings, stable-ID updates and commit/cancel, C/C++ memory checks/static consumers, JAR/wheel/npm consumers, narrow rendering across 12 palettes, and actual PTYs. [Evidence](evidence/language-collections-results.json) separates local validation, CI, dev integration and product publication. Physical font/blink behavior remains separate.
 
+The C, C++ and Java screenshots below show the previous disabled colors. The Python and JavaScript screenshots show the current colors. [Disabled state guide](disabled-states.en.md)
+
 | Language | List | Search picker |
 | --- | --- | --- |
 | Python | ![Python list](images/language-python-list-en.png) | ![Python picker](images/language-python-picker-en.png) |

@@ -71,6 +71,31 @@ class Rendering(unittest.TestCase):
                 self.assertNotIn('|', canvas.lines()[1])
                 self.assertIn('\x1b[?25h', output)
 
+    def test_tree_leaf_count_hint_and_panned_wide_glyph(self):
+        tree = ui.Tree([ui.Node("root", "Root"), ui.Node("leaf", "x한B", secondary="DETAIL", count=0)])
+        canvas = ui.Canvas(24, 2, ui.Palette("dark", "truecolor"), "editor")
+        bounds = ui.Rect(0, 0, 24, 2)
+        for ascii, marker in ((False, "·"), (True, ".")):
+            tree.draw(canvas, bounds, ascii=ascii)
+            self.assertEqual(canvas.lines()[1].rstrip(), f"  {marker} x한B (0)  DETAIL")
+            self.assertEqual(canvas.data[1][10].style, canvas.palette.text_on_surface("body", "editor"))
+            self.assertEqual(canvas.data[1][14].style, canvas.palette.text_on_surface("hint", "editor"))
+        tree.handle("pan_right", 2)
+        tree.draw(canvas, bounds)
+        self.assertEqual(canvas.lines()[1].rstrip(), "   B (0)  DETAIL")
+        tree.handle("pan_left", 2)
+        tree.handle("down", 2)
+        tree.draw(canvas, bounds)
+        for cell in canvas.data[1]:
+            self.assertEqual(cell.style, canvas.palette.style("selection", focused=True))
+        drag = ui.DragState(True)
+        drag.draw(tree, canvas, bounds)
+        drag.pointer(tree, ui.DragPointer("down", 4, 0, 24, 2))
+        self.assertTrue(drag.captured)
+        drag.draw(tree, canvas, bounds)
+        self.assertEqual(canvas.lines()[1].rstrip(), "> · x한B (0)  DETAIL")
+        self.assertEqual(canvas.data[1][14].style, canvas.data[1][10].style)
+
     def test_literal_escape_and_narrow(self):
         for width in range(0, 20):
             c = ui.Canvas(width, 4)
@@ -88,7 +113,7 @@ class Rendering(unittest.TestCase):
                 self.assertEqual(form.focused, 'on')
                 c = ui.Canvas(20, 3, ui.Palette(theme, colors))
                 form.draw(c, ui.Rect(0, 0, 20, 3))
-                self.assertTrue(c.data[0][0].style.dim)
+                self.assertEqual(c.data[0][0].style, c.palette.text_on_surface('disabled'))
                 self.assertFalse(form.fields[0].checked)
 
 

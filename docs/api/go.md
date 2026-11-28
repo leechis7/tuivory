@@ -1,4 +1,4 @@
-# Go API — source (0.12.6)
+# Go API — source (0.12.7)
 
 **한국어 (기본)** · [English](go.en.md)
 

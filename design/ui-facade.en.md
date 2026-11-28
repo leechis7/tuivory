@@ -4,7 +4,7 @@
 
 **0.10.2 TVR-26:** [Windows Go facade](../docs/ui-facade.en.md) no longer references Unix-only terminal APIs. Available in 0.10.2; do not use 0.10.1.
 
-Shared UI specification for 0.8.0 TVR-26. Go/Rust are implemented; Python, JavaScript/TypeScript and C/C++ are future adapters. Maintain [API/migration mappings](../docs/ui-facade.en.md) and [input/offset scenarios](ui-input-cases.json) together.
+The Go/Rust mappings below were introduced under TVR-26. The five other SDKs have their own public entry points. [Go/Rust API mappings](../docs/ui-facade.en.md) · [Input and offset cases](ui-input-cases.json) · [Language support](../docs/languages.en.md)
 
 **0.8.0:** compose Go UI through `github.com/leechis7/tuivory/go` alone. Existing `/ui` and `/terminal` paths remain compatible. [Single import and name mappings](../docs/ui-facade.en.md).
 
@@ -42,15 +42,9 @@ Go strings/events are values and child components retain instance identity. Rust
 
 Hosts explicitly choose terminal lifetime. Rust's terminal-feature Session configures/restores raw/alternate-screen/mouse/paste state. Duplicate entry and entry while another controller owns raw mode fail; finish/Drop releases state, including initialization failures and panic unwind. Forced termination/abort cannot guarantee Drop. Go Application preserves Run/Stop/SetScreen and callback behavior. Apply global style/border setters before the event loop.
 
-## Future languages and compatibility
+## Other SDKs
 
-| Language | Planned integration | Separate decisions/implementation |
-| --- | --- | --- |
-| Python | Python package, model/value/event APIs and terminal adapter | Object/buffer lifetimes and supported runtimes |
-| JS/TS | npm package, typed events and asynchronous terminal adapter | Node runtime and Promise/worker queue integration |
-| C/C++ | Opaque handles, length-delimited UTF-8, explicit results/releases, C++ RAII | ABI versions, integer ranges, allocator ownership, callback/thread rules |
-
-These are not implemented. FFI should use copies/explicit ownership rather than exposing borrowed Rust/Go pointers as a shared ABI. New adapters must conform to shared ID/state/input/width/offset/layout scenarios. Document model changes separately from compatibility adapters and follow the [API lifecycle policy](../docs/api-lifecycle.en.md).
+Python, TypeScript/JavaScript, C, C++ and Java each implement their own runtime. Each SDK handles IDs, input, cell width, offsets and layout in its language. The common specifications and fixtures are shared at development time. [Package entry points and support](../docs/languages.en.md) · [Terminal adapters](../docs/language-terminal.en.md) · [API lifecycle](../docs/api-lifecycle.en.md)
 
 The 0.9.0 TVR-24 [optional highlighting analyzer](../docs/syntax.en.md) is separate from common tokens/rendering. Custom host analyzers remain supported; execution/dangerous-SQL/transaction policy stays in the host.
 

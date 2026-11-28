@@ -409,7 +409,7 @@ impl Grid {
         event
     }
     /// Legacy row-ID and horizontal-coordinate mouse entry point.
-    /// Deprecated in unreleased source after 0.4.0; removal is not scheduled.
+    /// Deprecated since 0.5.0.
     /// Use [`Grid::pointer`] for local mouse input, or [`Grid::focus`] and
     /// [`Grid::handle`] for programmatic selection/sorting.
     #[deprecated(

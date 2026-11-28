@@ -95,6 +95,7 @@ impl Grid {
                 w = text_width(&col.label) + 2;
                 for r in &records {
                     let i = self.info(r, col);
+                    let has_marker = o.show_cell_markers || self.cell_state(r, &i).edited;
                     let s = if i.has_display {
                         i.display
                     } else if i.null {
@@ -102,7 +103,7 @@ impl Grid {
                     } else {
                         r.cells.get(&col.id).cloned().unwrap_or_default()
                     };
-                    w = w.max(text_width(&s) + if o.show_cell_markers { 2 } else { 0 });
+                    w = w.max(text_width(&s) + if has_marker { 2 } else { 0 });
                 }
             }
             widths.push(w.clamp(lo, hi));
@@ -169,14 +170,20 @@ impl Grid {
         };
         role.into()
     }
-    fn cell_text(&self, r: &GridRecord, c: &GridColumn, w: usize, selected: bool) -> String {
+    fn cell_text(
+        &self,
+        r: &GridRecord,
+        c: &GridColumn,
+        w: usize,
+        selected: bool,
+        role: &str,
+        reserve_current: bool,
+    ) -> String {
         let o = &self.options;
         let co = self.column_options(&c.id);
         let i = self.info(r, c);
         let mut s = self.cell_state(r, &i);
-        if self.range_mode && selected && o.show_cell_markers {
-            s.selected = true;
-        }
+        let mark_current = reserve_current && role == "grid.active";
         let raw = if i.has_display {
             i.display
         } else if i.null {
@@ -184,20 +191,6 @@ impl Grid {
         } else {
             r.cells.get(&c.id).cloned().unwrap_or_default()
         };
-        let mut prefix = if selected && !o.hide_selection_marker {
-            "> ".to_string()
-        } else {
-            String::new()
-        };
-        if o.show_cell_markers {
-            prefix.push_str(&s.visual().markers);
-            if !prefix.is_empty() {
-                prefix.push(' ')
-            }
-        }
-        if s.edited && !o.show_cell_markers {
-            prefix.push_str("* ")
-        }
         if let Some(e) = self
             .edit_session()
             .filter(|e| e.row_id == r.id && e.column_id == c.id)
@@ -223,10 +216,31 @@ impl Grid {
                 "clip",
             );
         }
-        let content = w.saturating_sub(2 * o.padding);
+        let mut prefix = String::new();
+        if mark_current && (!s.edited || w > 1) {
+            prefix.push('>');
+        }
+        if s.edited {
+            prefix.push('*');
+        }
+        if selected && !reserve_current && !o.hide_selection_marker {
+            prefix.push('>');
+        }
+        if o.show_cell_markers {
+            s.edited = false;
+            s.selected = !reserve_current && (s.selected || self.range_mode && selected);
+            prefix.push_str(&s.visual().markers);
+        }
+        if !(prefix.is_empty() || mark_current && prefix == ">") {
+            prefix.push(' ');
+        }
+        let pad = o.padding.min(w.saturating_sub(prefix.trim_end().len()) / 2);
+        let content = w.saturating_sub(2 * pad);
+        let prefix = fit(&prefix, content, 0, "clip");
+        let room = content.saturating_sub(text_width(&prefix));
         let text = fit(
-            &format!("{prefix}{raw}"),
-            content,
+            &raw,
+            room,
             *self.cell_pan.get(&c.id).unwrap_or(&0),
             &co.overflow,
         );
@@ -236,12 +250,7 @@ impl Grid {
             &co.align
         };
         fit(
-            &format!(
-                "{}{}{}",
-                " ".repeat(o.padding.min(w)),
-                align(&text, content, a),
-                " ".repeat(o.padding.min(w))
-            ),
+            &format!("{}{prefix}{}", " ".repeat(pad), align(&text, room, a)),
             w,
             0,
             "clip",
@@ -338,6 +347,15 @@ impl Grid {
         }
     }
     pub fn layout(&self, width: usize, height: usize) -> Vec<ComponentLine> {
+        self.layout_with_cue(width, height, false)
+    }
+
+    pub(crate) fn layout_with_cue(
+        &self,
+        width: usize,
+        height: usize,
+        mark_current: bool,
+    ) -> Vec<ComponentLine> {
         self.last_width.set(width.min(65535));
         let width = width.min(65535);
         let height = height.min(4096);
@@ -455,12 +473,19 @@ impl Grid {
                 let ci = self.column_index(&s.id).unwrap();
                 let c = &self.columns[ci];
                 let selected = self.selected(index, ci, r, c);
+                let role = self.cell_role(r, c, index, selected);
                 l.spans.push(ComponentSpan {
                     start: s.start,
                     width: s.width,
-                    text: self.cell_text(r, c, s.width, selected),
+                    text: self.cell_text(
+                        r,
+                        c,
+                        s.width,
+                        selected,
+                        &role,
+                        mark_current && self.options.highlight_cell,
+                    ),
                     role: {
-                        let role = self.cell_role(r, c, index, selected);
                         if draft == GridRowDraft::Deleted
                             && self.work.dim_deletes
                             && !selected

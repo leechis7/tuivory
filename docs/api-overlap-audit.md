@@ -29,7 +29,7 @@ TVR-20의 0.5.0 배포 대상 점검입니다. 메뉴 필드뿐 아니라 아래
 | 기존 `Styler.Form/Input/List/Tree/Grid/Comparison` / 공통 모델·뷰 | 기존 tview 객체·상태·셀 스타일을 유지하는 적용기와, 데이터를 받아 내부 조작을 제공하는 새 컴포넌트임. 자동 치환이 아님. 기존 앱의 객체/콜백·사용자 스타일을 이전할 경로가 준비되면 정리 범위를 재검토 |
 | 선택·버튼·버튼 포커스·탭·비교 헤더 스타일 | 현재 일부 프로필에서 색이 같아도 전체 테마와 사용자 색상·속성·상태 합성이 다름. 색이 우연히 같다는 이유로 같은 API로 판정하지 않음 |
 | `Styles.Disabled` / `DisabledStyle`, `GridColors.RangeBG` / 실제 범위 스타일 | 과거 값·커스텀 설정·실제 렌더링 사이 정리가 필요한 후보. 읽기/쓰기 및 사용자 조합을 대체할 설정·조회 경로를 마련한 뒤 Deprecated 여부 결정 |
-| `PopupShadowStyle` / `DimRegion` / TVR-19 팝업 옵션 | 스타일 생성·지정 영역 그리기·전체 팝업 조합으로 범위가 다름. **저수준이므로 영구 유지하는 것은 아님**. 0.5.0 `ShadowView`는 팝업 전체를 감싸며 앞의 두 API를 내부 사용한다. 임의 영역 스타일/Dim 적용·경계 보호는 대체하지 않으므로 지원 유지 |
+| `PopupShadowStyle` / `DimRegion` / TVR-19 팝업 옵션 | 0.5.0부터 `ShadowView`가 팝업 전체를 감싸고 두 API를 내부에서 사용한다. 직접 그리는 앱에는 그림자 스타일 생성, 지정 영역의 Dim 처리, 글자 경계 보호가 필요하므로 두 API를 계속 지원한다. |
 | 모델 `Handle` / 개별 `Open/Close/Focus/Resize` | 입력 액션 라우팅과 프로그램 제어 역할. 동작 일부를 공유해도 모델 조작 경로가 다름 |
 | `FormKey`·`NavigationKey`·`MenuKey` / 모델 액션 | tcell 이벤트 번역과 프레임워크 독립 모델 조작. Rust/crossterm 연결과 같은 어댑터 층으로 구분 |
 | Grid `SetSource` / `ApplySource`·revision | 즉시 데이터 교체와 오래된 비동기 응답 차단이 다름. 변경 시 원본 데이터/정렬/선택 복원 규칙까지 비교 필요 |

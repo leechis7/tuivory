@@ -1,3 +1,5 @@
+import { drawTreeRow } from "./tree-row.js";
+import { tabTitleRow } from "./tab-layout.js";
 import { colorContrast, colorRGB } from "./colors.js";
 import {
   requestDrop as dragRequest,
@@ -166,12 +168,13 @@ export class Palette {
   style(role = "body", focused = false): Style {
     const t = this.roles[role];
     if (!t) throw new Error(`unknown role: ${role}`);
+    const disabled = role === "disabled";
     return {
       foreground: t.foreground,
       background: t.background,
-      bold: t.fontWeight === "bold",
-      dim: role === "disabled",
-      underline: focused,
+      bold: t.fontWeight === "bold" && !disabled,
+      dim: disabled && t.foreground === this.roles.body.foreground,
+      underline: focused && !disabled,
     };
   }
   textOnSurface(role: string, surface = "surface", focused = false): Style {
@@ -186,7 +189,7 @@ export class Palette {
       text.foreground = base.foreground;
     if (role === "disabled") {
       text.bold = false;
-      text.dim = true;
+      text.dim = text.foreground === this.roles.body.foreground || text.foreground === base.foreground;
     }
     text.underline = focused && role !== "disabled";
     return text;
@@ -636,41 +639,8 @@ export class Tree {
   draw(c: Canvas, r: Rect, focused = true, ascii = false): void {
     c.fill(r);
     const rows = this.reconcile(r.height);
-    rows.slice(this.scroll, this.scroll + r.height).forEach((n, y) => {
-      const selected = n.id === this.selected;
-      const arrow = this.branches.has(n.id)
-        ? this.expanded.has(n.id)
-          ? ascii
-            ? "v"
-            : "▾"
-          : ascii
-            ? ">"
-            : "▸"
-        : " ";
-      const icon = ascii ? n.ascii_icon : n.icon;
-      let text =
-        "  ".repeat(this.depth.get(n.id)!) +
-        arrow +
-        " " +
-        (icon ? icon + " " : "") +
-        (n.name ?? "") +
-        (n.secondary ? "  " + n.secondary : "") +
-        (n.count !== undefined ? ` (${n.count})` : "");
-      let skipped = 0;
-      const parts = graphemes(text);
-      while (parts.length && skipped < this.horizontal)
-        skipped += cells(parts.shift()!);
-      text =
-        (selected ? "> " : "  ") +
-        clip(parts.join(""), Math.max(0, r.width - 2), true);
-      c.write(
-        r.x,
-        r.y + y,
-        text,
-        selected ? "selection" : "body",
-        focused && selected,
-        r.width,
-      );
+    rows.slice(this.scroll, this.scroll + r.height).forEach((node, y) => {
+      drawTreeRow(this, c, r.x, r.y + y, r.width, node, this.expanded.has(node.id), focused, ascii);
     });
   }
   requestDrop(
@@ -833,7 +803,7 @@ export class Tabs {
     const [edge, dash, tl, tr, bl, br] = ascii
       ? ["|", "-", "+", "+", "+", "+"]
       : ["│", "─", "┌", "┐", "┘", "└"];
-    const y = r.y + Number(r.height >= 3);
+    const y = r.y + tabTitleRow(r.height);
     const border = c.palette.textOnSurface("hint", c.surfaceRole);
     if (r.height >= 2)
       c.writeStyle(r.x, y + 1, dash.repeat(r.width), border, r.width);

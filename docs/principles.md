@@ -105,4 +105,4 @@ ID: focus.selection.separation
 
 ## 독립 실행과 정적 링크
 
-모든 언어의 배포 실행파일은 동적 로더·공유 라이브러리·별도 언어 런타임 없이 실행하고 라이브러리는 호스트의 정적 링크를 유지합니다. 빌드 의존성은 허용하며 인터프리터 기반 참조 소스는 독립 배포와 구분합니다. [정적 배포](static-build.md)
+Go·Rust·C·C++ SDK는 앱의 정적 링크를 지원합니다. 이 언어로 배포하는 독립 실행파일은 동적 로더나 공유 라이브러리 없이 실행합니다. Python·TypeScript/JavaScript·Java는 각각 Python·Node.js·JVM에서 동작하는 일반 패키지입니다. Shell 견본은 셸 인터프리터로 실행합니다. [배포 방식과 검증 범위](static-build.md)

@@ -547,7 +547,7 @@ export class Grid {
       read_only: !!(a.read_only || b.read_only || d.read_only),
       busy: !!(a.busy || b.busy || d.busy),
       selected: !!(a.selected || b.selected || d.selected),
-      edited: !!(a.edited || b.edited || d.edited),
+      edited: !!(b.edited || d.edited),
       invalid: !!(a.invalid || b.invalid || d.invalid),
     });
     info.null = info.null || r.cells[c.id] === null;
@@ -1129,7 +1129,7 @@ export class Grid {
             : (r.cells[id] ?? "");
       w = Math.max(
         w,
-        cells(v) + (info.state.edited && this.config.showCellMarkers ? 2 : 0),
+        cells(v) + (info.state.edited ? 2 : 0),
       );
     }
     return this.resizeColumn(
@@ -1199,7 +1199,7 @@ export class Grid {
             w,
             cells(value) +
               2 * o.padding +
-              (info.state.edited && o.showCellMarkers ? 2 : 0),
+              (info.state.edited ? 2 : 0),
           );
         }
         c.width = Math.max(co.minWidth, Math.min(co.maxWidth, w));
@@ -1327,7 +1327,7 @@ export class Grid {
       return null;
     const c = this.columns.find((c) => c.id === span.id)!,
       info = this.info(this.record(i), c),
-      extra = info.state.edited && this.config.showCellMarkers ? 2 : 0,
+      extra = info.state.edited ? 2 : 0,
       room = span.width - 2 * this.config.padding - extra,
       y = geo.headerRows + (i - geo.top) * geo.stride;
     if (room <= 0 || y >= height - geo.footerRows) return null;
@@ -1428,6 +1428,8 @@ export class Grid {
         o.useSurface ? "surface" : canvas.surfaceRole,
       ),
       currentColumnId = this.columnId;
+    const markCurrent = child.palette.style("grid.active").background === child.palette.style("grid.range").background;
+    const currentRowStyle = { ...child.palette.style("body"), bold: true };
     const hitRows = new Map<number, string>(),
       signature = this.columnSignature();
     const sep = ascii || o.ascii ? "|" : "│",
@@ -1462,7 +1464,7 @@ export class Grid {
       const draft = this.rowDraft ? this.sourceCall(() => this.rowDraft!(row.id)) : "normal";
       if (geo.gutter) {
         let n = o.rowNumbers ? String(i + 1) : "";
-        const mark = !o.rowNumbers ? "" : draft === "added" ? "+" : draft === "modified" ? "*" : draft === "deleted" ? (ascii || o.ascii ? "-" : "−") : "";
+        const mark = !o.rowNumbers ? "" : draft === "added" ? "+" : draft === "modified" ? "*" : draft === "deleted" ? (ascii || o.ascii ? "-" : "−") : row.state?.edited ? "*" : "";
         const room = Math.max(0, geo.gutter - 1);
         if (mark) n = room ? n.slice(-room) : "";
         child.write(
@@ -1491,31 +1493,19 @@ export class Grid {
             row.id === this.edit.rowId &&
             c.id === this.edit.columnId &&
             this.workValid(this.edit);
-        let role = state.disabled
-          ? "disabled"
-          : state.invalid
-            ? "error"
-            : selected && o.highlightCell
-              ? "grid.active"
-              : state.edited && o.preserveEdited
-                ? "edited"
-                : (o.highlightRow && i === this.row) ||
-                    (inRange && this.selected)
-                  ? "grid.range"
-                  : o.striped && i % 2
-                    ? "surface"
-                    : "body";
-        if (editing)
-          role = this.edit!.pending
-            ? "hint"
-            : this.edit!.error
-              ? "error"
-              : "field";
-        const pad = Math.min(o.padding, Math.floor(span.width / 2)),
-          marker =
-            state.edited && (o.showCellMarkers || role === "grid.active")
-              ? "* "
-              : "",
+        let role: string;
+        if (editing) role = this.edit!.pending ? "hint" : this.edit!.error ? "error" : "field";
+        else if (state.disabled) role = "disabled";
+        else if (state.invalid) role = "error";
+        else if (selected && o.highlightCell) role = "grid.active";
+        else if (state.edited && o.preserveEdited) role = "edited";
+        else if (inRange && this.selected) role = "grid.range";
+        else if (state.edited) role = "edited";
+        else if (o.highlightRow && i === this.row) role = "grid.current-row";
+        else role = o.striped && i % 2 ? "surface" : "body";
+        const cue = role === "grid.active" && markCurrent && (span.width > 1 || !state.edited) ? ">" : "";
+        const marker = cue + (state.edited ? "* " : "");
+        const pad = Math.min(o.padding, Math.max(0, Math.floor((span.width - marker.trimEnd().length) / 2))),
           room = Math.max(0, span.width - 2 * pad - marker.length),
           text = this.display(row, c, info, room, editing),
           value =
@@ -1525,8 +1515,9 @@ export class Grid {
             " ".repeat(
               Math.max(0, span.width - pad - marker.length - cells(text)),
             );
-        child.write(span.x, y, value, role, false, span.width);
-        if (draft === "deleted" && this.dimDeletes && !editing && !state.edited && (role === "body" || role === "surface")) {
+        if (role === "grid.current-row") child.writeStyle(span.x, y, value, currentRowStyle, span.width);
+        else child.write(span.x, y, value, role, false, span.width);
+        if (draft === "deleted" && this.dimDeletes && !editing && !state.edited && (role === "body" || role === "surface" || role === "grid.current-row")) {
           for (const cell of child.data[y].slice(span.x, span.x + span.width))
             cell.style = {...cell.style, dim: true};
         }
@@ -1773,7 +1764,7 @@ export class Grid {
       return action === "move" ? event() : event("edit_blocked");
     const col = this.columns.find((c) => c.id === hit.span!.id)!;
     const extra =
-      this.config.showCellMarkers && this.info(hit.row, col).state.edited
+      this.info(hit.row, col).state.edited
         ? 2
         : 0;
     const pad = this.config.padding + extra,

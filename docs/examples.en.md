@@ -71,7 +71,7 @@ Implementation code lives inside each language directory. This guide indexes exa
 | Java | [Integrated catalog](../java/examples/io/tuivory/examples/Catalog.java) | `make build-java`; run the local JAR from `.cache/packages/java/` |
 | Shell | [ANSI sample](../shell/examples/terminal-colors.sh) | Reference output; no style function package |
 
-The [static component layout](examples-components.txt) is language-independent reference material. The starter and static layout have Korean example labels; the current [playground](playground.en.md) supports `--lang en`.
+The [static component layout](examples-components.en.txt) illustrates a form. The starter template uses Korean labels, and the [playground](playground.en.md) accepts `--lang en`.
 
 ## Shared Tree examples
 
@@ -119,4 +119,4 @@ Use the existing unified binary: `--demo catalog --mode grid --grid-sample --gri
 
 TVR-7 in 0.11.1: [real grid cursor and backend integration](grid-workspace.en.md). For real cursors in 0.11.1, Go uses NewCursorScreen/NewGridView, Rust GridWidget::render_frame.
 
-[Independent Python·TypeScript/JavaScript·C·C++·Java support](languages.en.md): unreleased packages and integrated examples. See [Grid gestures and keys](language-grid.en.md). Each implementation/runtime is independent; the existing 0.11.1 release is unchanged.
+Packages for Python, TypeScript/JavaScript, C, C++, and Java have shipped since 0.12.0. [Installation by language](installation.en.md) · [Grid gestures and keys](language-grid.en.md)

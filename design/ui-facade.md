@@ -4,7 +4,7 @@
 
 **0.10.2 TVR-26:** [Windows Go 파사드](../docs/ui-facade.md)가 Unix 전용 API를 참조하는 결함을 수정했습니다. 0.10.2에서 제공하며 0.10.1은 사용 금지입니다.
 
-0.8.0 TVR-26의 공통 UI 명세입니다. 현재 Go·Rust를 구현하며 Python·JavaScript/TypeScript·C·C++는 확장 대상으로 설계합니다. [언어별 API·전환](../docs/ui-facade.md)과 [입력/오프셋 시나리오](ui-input-cases.json)를 함께 유지합니다.
+아래 Go·Rust UI 대응은 TVR-26에서 도입했습니다. 다른 다섯 SDK에는 각각의 공개 진입점이 있습니다. [Go·Rust API 대응](../docs/ui-facade.md) · [입력·오프셋 검증 사례](ui-input-cases.json) · [언어 지원](../docs/languages.md)
 
 **0.8.0:** Go UI를 `github.com/leechis7/tuivory/go` 하나로 구성합니다. 기존 하위 경로는 호환용으로 유지합니다. [단일 import·이름 대응](../docs/ui-facade.md).
 
@@ -42,15 +42,9 @@ Go 문자열/이벤트는 값이며 자식 컴포넌트는 동일 인스턴스�
 
 터미널 수명은 앱이 명시적으로 선택합니다. Rust terminal 기능의 Session은 raw/대체 화면·마우스·붙여넣기 설정과 복원을 제공합니다. 중복 Session 진입과 다른 컨트롤러가 이미 소유한 raw 모드 진입은 오류이며 finish/Drop이 상태를 해제합니다. 초기화 실패와 panic unwind도 정리합니다. 프로세스 강제 종료/abort에는 Drop 실행을 보장하지 않습니다. Go Application은 기존 Run/Stop/SetScreen 수명과 콜백을 그대로 제공합니다. 전역 테마/테두리 설정은 이벤트 루프 시작 전에 setter로 적용합니다.
 
-## 후속 언어와 호환성
+## 다른 언어 SDK
 
-| 언어 | 계획된 연결 방식 | 별도 결정/구현 |
-| --- | --- | --- |
-| Python | Python 패키지, 값/이벤트·모델 API, 언어별 터미널 어댑터 | Python 객체/버퍼 수명, 지원 런타임 |
-| JS/TS | npm 패키지, 타입과 이벤트, 비동기 실행 흐름의 터미널 어댑터 | Node 런타임, Promise·작업 큐 연결 |
-| C/C++ | opaque 모델 핸들·길이 지정 UTF-8 버퍼, 명시적 결과/해제, C++ RAII | ABI 버전, 정수 범위, 할당/해제 주체, 콜백·스레드 규칙 |
-
-이들은 구현 완료가 아닙니다. FFI는 빌린 Rust 포인터나 Go 포인터를 공통 ABI로 직접 넘기지 않고 복사/명시적 소유권으로 연결하도록 설계합니다. 새 어댑터는 같은 ID·상태·입력·문자 폭·오프셋·배치 시나리오에 적합해야 합니다. 공통 모델 변경과 backend 호환 어댑터 변경을 구분해 문서화하며 Deprecated/제거는 [API 수명 정책](../docs/api-lifecycle.md)을 따릅니다.
+Python·TypeScript/JavaScript·C·C++·Java는 서로 독립적으로 구현합니다. 각 SDK는 해당 언어에서 ID·입력·문자 폭·오프셋·배치를 처리하고 개발 시 공통 명세와 검증 사례를 공유합니다. [패키지 진입점과 지원 범위](../docs/languages.md) · [터미널 어댑터](../docs/language-terminal.md) · [API 지원 정책](../docs/api-lifecycle.md)
 
 0.9.0 TVR-24 후속의 [선택적 강조 분석기](../docs/syntax.md)는 공통 토큰/렌더링과 분리됩니다. 앱 자체 분석기도 연결하며 DB 실행·위험 SQL/트랜잭션 판단은 앱 책임입니다.
 

@@ -2,7 +2,7 @@
 
 **한국어 (기본)** · [English](workspace.en.md)
 
-TVR-7의 [Tree](tree.md)에 이어 Go/tview와 Rust/Ratatui의 공통 워크스페이스 컴포넌트를 제공합니다. 앱은 데이터·포커스·실행·닫기 승인과 단말 I/O를 소유합니다. DB 조회·SQL 실행·JDBC는 포함하지 않습니다. 기존 컴포넌트는 v0.1.0부터 제공하며 현재 배포는 v0.5.0입니다. GitHub CI·실제 앱 적용은 작업 기록에서 구분합니다.
+탭·패널·분할선·경로·상태줄은 일곱 SDK가 공유하는 워크스페이스 컴포넌트입니다. 앱이 데이터, 컴포넌트 사이의 포커스 순서, 실행과 닫기 승인을 결정합니다. 아래 예제는 Go와 Rust 기준이며 다른 언어의 연결 방법은 [워크스페이스 API](language-workspace.md)를 참고하세요.
 
 ## 탭
 
@@ -16,7 +16,7 @@ TVR-7의 [Tree](tree.md)에 이어 Go/tview와 Rust/Ratatui의 공통 워크스�
 | 넘침 | 포커스 탭을 보이도록 이동하고 양끝 `<`/`>`로 이전·다음 탐색. 휠도 탐색 |
 | 표현 | 탭 윤곽, 활성 탭 아래 열림, 탐색 위치 `>`, 입력 포커스 밑줄, 변경 `*`, 닫기 `x`, 비활성 흐림 |
 
-**기본은 한 줄**입니다. 제목 양쪽에 선을 그리고 별도 구분선 없이 본문 공간을 확보합니다. 앱이 원할 때 **세 줄**을 할당하면 위쪽 윤곽과 본문에 이어지는 아래 연결선이 생깁니다. 기존처럼 두 줄을 할당하면 아래 구분선만 표시합니다. 어느 높이에서든 활성 탭의 바탕색과 키보드 포커스는 별개입니다. 세 줄에서는 가운데 제목 줄에서만 클릭과 드래그를 시작할 수 있습니다.
+**기본은 한 줄**입니다. 제목 양쪽에 선을 그리고 별도 구분선 없이 본문 공간을 확보합니다. 앱이 원할 때 **세 줄**을 할당하면 위쪽 윤곽과 본문에 이어지는 아래 연결선이 생깁니다. 기존처럼 두 줄을 할당하면 아래 구분선만 표시합니다. 어느 높이에서든 활성 탭의 바탕색과 키보드 포커스는 별개입니다. 제목 줄은 한 줄·두 줄 탭에서 첫째 줄, 세 줄 이상에서 둘째 줄입니다. 클릭·끌기·놓기와 가장자리 드래그 스크롤은 이 줄에서만 동작합니다.
 
 ![기본 한 줄 탭](images/tab-compact-dark.png)
 
@@ -53,7 +53,7 @@ Go `NewSplitView(first, second, state, spec, palette)`는 열/행 배치·마우
 
 ## import와 예제
 
-Go는 `go get github.com/leechis7/tuivory/go@v0.6.0`으로 설치하거나 로컬 체크아웃의 `go/`를 replace로 지정합니다. `github.com/leechis7/tuivory/go` 하나로 새 API를 사용하며, 후보 토큰을 `CandidateTokens → Palette → Resolve`로 해석해 뷰에 전달합니다. 기존 LazyOra 추출 스타일 전체와 같은 데이터라는 의미는 아닙니다.
+Go 설치 명령은 [설치 안내](installation.md)를 따릅니다. 로컬 소스를 사용할 때는 체크아웃의 `go/`를 replace로 지정합니다. `github.com/leechis7/tuivory/go` 하나로 새 API를 사용하며, 후보 토큰을 `CandidateTokens → Palette → Resolve`로 해석해 뷰에 전달합니다. 기존 LazyOra 추출 스타일 전체와 같은 데이터라는 의미는 아닙니다.
 
 ```go
 tabs, err := tuivory.NewTabs([]tuivory.TabItem{
@@ -111,7 +111,7 @@ python3 tools/smoke_workspace.py /path/to/go-workspace
 python3 tools/smoke_workspace.py /path/to/rust-workspace
 ```
 
-로컬 검증은 한영 PTY 시작·종료·화면 복원과 영문 통합 시나리오(변경 문서 닫기 보류, 키 입력, 분할 드래그, 화면 축소·복귀)를 포함합니다. 로컬 검증과 GitHub CI 결과·실제 원격 단말·LazyOra/LazyBeaver 적용을 구분합니다. 에픽은 요청대로 열어두며 기존 컴포넌트는 v0.1.0부터 제공하고 v0.2.0에도 포함합니다. 호스트 CLI 옵션은 현재 0.5.0에서 사용할 수 있습니다.
+로컬 검증은 한영 PTY 시작·종료·화면 복원과 영문 통합 시나리오(변경 문서 닫기 보류, 키 입력, 분할 드래그, 화면 축소·복귀)를 포함합니다. 로컬 검증과 GitHub CI 결과·실제 원격 단말·LazyOra/LazyBeaver 적용을 구분합니다.
 
 Go `PanelView`는 [공통 두 칸 문자 보정](overlay-drawing.md)을 자동 적용합니다. 외부 카드와 그림자는 공개 화면 래퍼·DimRegion으로 연결합니다.
 

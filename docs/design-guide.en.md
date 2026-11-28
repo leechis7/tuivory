@@ -1,37 +1,41 @@
-# Design guide
+# TUI component design guide
 
-[한국어 (default)](design-guide.md) · **English**
+[한국어 (기본)](design-guide.md) · **English**
 
-Shared visual and interaction rules. Hosts choose themes and terminal capabilities.
+Use this guide to compose Tuivory components or implement them in another language. Each component owns the cells it draws and the input inside its bounds. The host chooses the screen layout, focus order between regions, global shortcuts and application actions. See [language support](languages.en.md) for package and feature availability and [component responsibilities](component-boundary.en.md) for the division of work.
 
-- [Principles](principles.en.md)
-- [Patterns](patterns.en.md)
-- [Surfaces and contrast](../design/surfaces.en.md)
-- [Disabled states](disabled-states.en.md)
-- [Terminal profiles](terminal-profiles.en.md)
-- [Tokens](../design/tokens/README.en.md)
-- [Themes](../design/themes/README.en.md)
+The [0.12.7 release notes](release-0.12.7.en.md) describe how the grid, tabs, trees and disabled text changed.
 
-## 0.11.0 grid state rules
+## Color and surfaces
 
-[Grid workspace](grid-workspace.en.md) defines field/pending/error surfaces, permanent dirty-cell `*` cues and independent row-gutter markers. Selection/focus must not erase dirty identity. Row `Edited` no longer colors unrelated cells. Pinned/ordinary column areas are disjoint and clipped on narrow terminals; visibility/order/state use stable IDs. Hosts own permission, typed NULL values, approval/transactions, global search and persistent storage. All themes/color depths and ASCII/Unicode use existing semantic roles. [Shared controls rules](../design/controls.en.md).
+Dark, light and monochrome are theme choices. The 8-color, 16-color, 256-color and True Color profiles describe terminal capabilities. Choose the two independently. Text and padding follow the surface they are drawn on. Fields, selections and edited cells keep their semantic backgrounds. The reference target for active plain text is 4.5:1. Dark and light 8-color grid ranges use teal with a reference contrast of about 4.40:1. [Terminal profiles](terminal-profiles.en.md) · [Tokens](../design/tokens/README.en.md) · [Palettes and exceptions](../design/themes/README.en.md) · [Surface composition](../design/surfaces.en.md)
 
-## Real grid cursor (0.11.1)
+## State and focus
 
-The editor buffer contains no synthetic caret character. Share grapheme viewport geometry across text, mouse and local cursor projection. Focused views own only position/visibility; NULL, pending, clipping, invalidation and blur suppress stale cursors. Go uses NewGridView with NewCursorScreen/PreserveCursorTty to remove backend default shape/blink controls. Rust uses GridWidget::render_frame; buffer-only Widget cannot register a terminal cursor. Hosts retain global focus/layer choice. [Integration and evidence](grid-workspace.en.md).
+Selection identifies the item the user chose. Focus identifies the destination of the next input. Selection and edit cues survive a focus change. Menus use a single border and show the current item and open path. Bordered navigation and editing regions show focus with a double border, or a title marker in ASCII. [Focus](focus.en.md) · [Menus](menus.en.md)
 
-[Independent Python·TypeScript/JavaScript·C·C++·Java support](languages.en.md): unreleased independent-component implementation work. Each implementation/runtime is independent; the existing 0.11.1 release is unchanged.
+Disabled items skip focus, activation and clicks. On the default surface, 8-color profiles use the `Dim` intensity attribute and 16-color or richer profiles use a gray foreground. On other surfaces, apply `Dim` when the final foreground matches ordinary text after contrast correction. Checkboxes, radio buttons and checkable menu items keep their selection markers. [Disabled states](disabled-states.en.md)
 
-Drag previews preserve source data, selection and expansion. Feedback keeps the actual background and uses bold/underline; ! identifies rejection. Theme/layout/focus changes cancel capture, and final moves require host approval.
+## Cell width and layout
 
-Grid drag capture is local to the component. Cells and the row gutter select ranges; header dividers resize and header labels reorder within a pinned region. A stationary header release requests sort once. The host forwards captured release outside the grid and cancels when it changes the input target. [Independent Grid API](language-grid.en.md).
+Clip Korean text, emoji and combining sequences at grapheme boundaries. Use the same display cells for drawing and pointer hit testing. Repair both horizontal edges when an overlay intersects a wide character. Automatic density reduces spacing below 80 columns. In a narrow dialog, wrap buttons and center each row independently. If height also runs out, keep the focused button visible. [Layout and density](layout.en.md) · [Wide characters and overlays](overlay-drawing.en.md) · [Dialogs](modals.en.md)
 
-Wrap dialog buttons within the content width and center each row independently, including singleton rows. Use the same clipped rectangles for drawing and pointer routing. [Dialog behavior](modals.en.md)
+## Keyboard and mouse
 
-Grid headers use the `grid.header` role across the whole row, including dividers and unused space. The header uses slate blue in the dark theme, pale blue in the light theme, and inverse video in monochrome. The dark and light themes use blue in 8 colors and teal in 16 colors. Body rows keep their own selection and edit styles.
+Arrow keys navigate lists and trees, and Enter requests activation. In a tab bar, arrows move the focus candidate and Enter activates it. A drag preview preserves the source, selection and expansion until the host approves the move. Draw the destination marker on its actual background and show `!` for a rejected drop. Cancel an ongoing drag on layout, theme or focus changes. A front modal blocks input behind it and restores focus to its caller on close. [Drag and drop](drag-drop.en.md) · [Layer input](layer-input.en.md)
 
-The current data cell uses `grid.active` without a focus underline. The 8-color mode uses the header color, blue in dark/light and silver in monochrome. Higher color modes use a separate shade. In dark and light 8-color profiles, selected ranges use teal so the blue current cell stands out. An edited current cell keeps its asterisk. Other edited cells retain their edited background.
+## Component rules
 
-Tabs use a single-line outline. Reserve one row by default; opt into three rows to show the full outline. The active tab uses the selection background and opens into the content below when there is room for a bottom rule. Keyboard focus stays independent, and disabled tabs remain muted. See [tab layouts](workspace.en.md#tabs) for compact and ASCII forms.
+| Component | What to look for on screen and during input |
+| --- | --- |
+| [Tree](tree.en.md) | Indent by two cells per level. Draw leaves with `·` or ASCII `.`. Show the name and count first, then the secondary description using `hint`. Use one selection style across the selected row. |
+| [Tabs, panels and status](workspace.en.md) | Tabs default to one row. Only the middle title row of a three-row tab accepts clicks and drag starts. Show the active background independently of keyboard focus. Warnings and errors both use `!` in the status bar. If the distinction matters, include “Warning” or “Error” in the host message. |
+| [Grid](grid.en.md) | The header covers dividers and unused cells. In dark and light 8-color profiles the header and current cell are blue and the selected range is teal. When the backgrounds match, `>` locates the current cell. Highlighting the current row does not extend a range. A changed cell keeps its `*` independently of the row-gutter marker. |
+| [Grid editing and input](grid-workspace.en.md) | Use the same viewport for editor text, mouse input and the real cursor. Hide the cursor for NULL, pending approval or loss of focus. Cells and row numbers select ranges, header dividers resize, and header titles sort or reorder. The host owns permissions, approval and persistence. |
+| [Popup shadows](popup-shadows.en.md) | Shadows are optional. When enabled, the default extends one cell right and half a row below. Shadow cells accept no input. The lower corner stays continuous when the host hides the top cap. |
 
-The [compact popup shadow](popup-shadows.en.md) is one cell right and half a row below by default. A host may omit its top cap; keep the lower half-row continuous across changes in backdrop.
+Other controls are covered in the [component patterns](patterns.en.md) and [control specification](../design/controls.en.md).
+
+## Checking a design
+
+Use the same data, perform one action and compare the cells before and after. Check that moving to an empty cell reveals the new position, that a cell immediately outside a range keeps its own style, and that copying returns the raw value without its change marker. Check output cells alongside key and click results. Record reference RGB contrast, renderer output and observations on a real terminal and font separately. [Principles](principles.en.md) · [Output and input results for all seven SDKs](evidence/README.en.md#design-guide-regressions-after-0126)

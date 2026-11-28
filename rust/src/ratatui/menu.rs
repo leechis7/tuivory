@@ -10,7 +10,7 @@ pub struct MenuWidget<'a> {
     pub styles: &'a Styles,
     pub ascii: bool,
     /// Ignored since 0.4.0; input focus remains owned by the host.
-    /// Deprecated in unreleased source after 0.4.0; removal is not scheduled.
+    /// Deprecated since 0.5.0.
     /// Construct with [`MenuWidget::new`] instead.
     #[deprecated(
         since = "0.5.0",
@@ -52,7 +52,7 @@ pub struct MenuBarWidget<'a> {
     pub model: &'a mut Menu,
     pub styles: &'a Styles,
     /// Ignored since 0.4.0; input focus remains owned by the host.
-    /// Deprecated in unreleased source after 0.4.0; removal is not scheduled.
+    /// Deprecated since 0.5.0.
     /// Construct with [`MenuBarWidget::new`] instead.
     #[deprecated(
         since = "0.5.0",
@@ -118,7 +118,7 @@ pub struct MenuPopupWidget<'a> {
     pub title: &'a str,
     pub ascii: bool,
     /// Ignored since 0.4.0; input focus remains owned by the host.
-    /// Deprecated in unreleased source after 0.4.0; removal is not scheduled.
+    /// Deprecated since 0.5.0.
     /// Construct with [`MenuPopupWidget::new`] instead.
     #[deprecated(
         since = "0.5.0",

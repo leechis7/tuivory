@@ -424,7 +424,8 @@ public:
       throw std::invalid_argument("unknown role");
     const auto &p =
         detail::tui_palette_data[(theme_ * 4 + profile_) * role_count + i];
-    return {p[0], p[1], p[2] != 0, role == "disabled", focused};
+    bool disabled = role == "disabled";
+    return {p[0], p[1], p[2] != 0 && !disabled, disabled && profile_ == 0, focused && !disabled};
   }
   Style text_on_surface(const std::string &role,
                         const std::string &surface = "surface",
@@ -437,7 +438,7 @@ public:
       text.foreground = base.foreground;
     if (role == "disabled") {
       text.bold = false;
-      text.dim = true;
+      text.dim = text.dim || text.foreground == base.foreground;
     }
     text.underline = focused && role != "disabled";
     return text;
@@ -816,33 +817,52 @@ public:
   void draw(Canvas &c, Rect r, bool focused = true, bool ascii = false) {
     c.fill(r);
     const auto rows = reconcile(r.height);
-    for (int y = 0; y < r.height && scroll + y < static_cast<int>(rows.size());
-         y++) {
-      const auto &n = rows[scroll + y];
-      const bool current = n.id == selected;
-      const std::string arrow = branches.count(n.id) ? expanded.count(n.id)
-                                                           ? ascii ? "v" : "▾"
-                                                       : ascii ? ">"
-                                                               : "▸"
-                                                     : " ";
-      const auto icon = ascii ? n.ascii_icon : n.icon;
-      auto text = std::string(depth[n.id] * 2, ' ') + arrow + " " +
-                  (icon.empty() ? "" : icon + " ") + n.name +
-                  (n.secondary.empty() ? "" : "  " + n.secondary) +
-                  (n.count ? " (" + std::to_string(*n.count) + ")" : "");
-      auto gs = graphemes(text);
-      int skipped = 0;
-      std::size_t start = 0;
-      while (start < gs.size() && skipped < horizontal)
-        skipped += gs[start++].width;
-      text.clear();
-      for (; start < gs.size(); start++)
-        text += gs[start].text;
-      c.write(r.x, r.y + y,
-              std::string(current ? "> " : "  ") +
-                  clip(text, std::max(0, r.width - 2), true),
-              current ? "selection" : "body", focused && current, r.width);
+    for (int y = 0; y < r.height && scroll + y < static_cast<int>(rows.size()); ++y) {
+      const auto &node = rows[scroll + y];
+      draw_row(c, r.x, r.y + y, r.width, node, expanded.count(node.id), focused, ascii);
     }
+  }
+
+private:
+  friend class DragState;
+  void draw_row(Canvas &canvas, int x, int y, int width, const Node &node,
+                bool is_expanded, bool focused, bool ascii) const {
+    const bool current = selected == node.id;
+    const std::string role = current ? "selection" : "body";
+    if (current && width > 0)
+      canvas.write(x, y, ">" + std::string(width - 1, ' '), role, focused, width);
+
+    std::string arrow = ascii ? "." : "·";
+    if (is_branch(node.id))
+      arrow = is_expanded ? (ascii ? "v" : "▾") : (ascii ? ">" : "▸");
+    const auto &icon = ascii ? node.ascii_icon : node.icon;
+    auto primary = std::string(depth_of(node.id) * 2, ' ') + arrow + " " +
+                   (icon.empty() ? "" : icon + " ") + node.name;
+    if (node.count)
+      primary += " (" + std::to_string(*node.count) + ")";
+
+    int column = 2 - horizontal;
+    auto paint = [&](std::string text, const std::string &span_role) {
+      if (column >= width)
+        return;
+      if (column < 2) {
+        text = clean(text);
+        std::size_t skip = 0;
+        for (const auto &glyph : graphemes(text)) {
+          if (column >= 2)
+            break;
+          column += glyph.width;
+          skip += glyph.text.size();
+        }
+        text.erase(0, skip);
+      }
+      if (!text.empty() && column < width) {
+        canvas.write(x + column, y, text, span_role, current && focused, width - column);
+        column += cells(text);
+      }
+    };
+    paint(primary, role);
+    paint("  " + node.secondary, current ? "selection" : "hint");
   }
 };
 } // namespace tuivory

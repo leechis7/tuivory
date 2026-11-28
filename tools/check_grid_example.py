@@ -1,7 +1,7 @@
 """Actual independent Grid example: host approval, source data and real cursors."""
 import fcntl,json,os,re,struct,termios,time
 from pathlib import Path
-from ansi_cells import complete_frame,read_cells
+from ansi_cells import disabled_style, complete_frame,read_cells
 ROOT=Path(__file__).resolve().parents[1]
 def check_grid_example(language,lang,theme,colors,ascii,master,slave,process,captured,screen,drain):
     def visible():return '\n'.join(''.join(row)for row in screen.rows[:24])
@@ -53,7 +53,7 @@ def check_grid_example(language,lang,theme,colors,ascii,master,slave,process,cap
     assert initial[12,7][4], (language,theme,colors,'pending deletion dim')
 
     assert not shown(),(language,'non-editing grid cursor')
-    assert frame()[10,4][4],(language,'disabled row must be Dim')
+    assert frame()[10,4][1:6] == disabled_style(palette),(language,'disabled row style')
     activate();wait(shown,'real grid edit cursor')
     select_all();send('insert EDITED',b'EDITED')
     wait(lambda:b'\x1b[3;17H\x1b[?25h'in trailer(),'grapheme cursor after ASCII edit')

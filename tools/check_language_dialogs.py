@@ -5,7 +5,7 @@ from pathlib import Path
 from check_languages import ROOT,quote,run
 from check_language_feedback import statements
 from build_language import build
-from ansi_cells import read_cells
+from ansi_cells import disabled_style, read_cells
 F=json.loads((ROOT/'design/dialog-cases.json').read_text())
 def validate_output(output):
     palettes=json.loads((ROOT/'design/tokens/candidate.json').read_text())['palettes'];count=0
@@ -18,7 +18,10 @@ def validate_output(output):
         for xx in range(x,x+width):
             cell=cells[xx,y]
             assert cell[2]==p['button.focus'if kind=='DIALOG'else'surface']['background'],(heading,xx,cell)
-            assert cell[4]==(kind=='DISABLED'),(heading,xx,cell)
+            if kind == 'DISABLED':
+                assert cell[1:6] == disabled_style(p), (heading,xx,cell)
+            else:
+                assert not cell[4], (heading,xx,cell)
         assert '\x1b[?25h'not in ansi,heading
         if ascii:ansi.encode('ascii')
     assert count==48,count

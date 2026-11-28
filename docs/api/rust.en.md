@@ -1,4 +1,4 @@
-# Rust API — source (0.12.6)
+# Rust API — source (0.12.7)
 
 [한국어 (default)](rust.md) · **English**
 
@@ -2211,7 +2211,7 @@ pub fn click(
 ```
 
 Legacy row-ID and horizontal-coordinate mouse entry point.
-Deprecated in unreleased source after 0.4.0; removal is not scheduled.
+Deprecated since 0.5.0.
 Use [`Grid::pointer`] for local mouse input, or [`Grid::focus`] and
 [`Grid::handle`] for programmatic selection/sorting.
 Deprecated: {'since': '0.5.0', 'note': 'Use Grid::pointer for mouse coordinates, or Grid::focus and Grid::handle for programmatic actions.'}

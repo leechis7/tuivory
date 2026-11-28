@@ -13,9 +13,13 @@ func TestSharedDropRequests(t *testing.T) {
 	var f struct {
 		TabRevision  uint64 `json:"tab_revision"`
 		TreeRevision uint64 `json:"tree_revision"`
-		Tabs         []ui.TabItem
-		Tree         []ui.TreeNode
-		Cases        []struct {
+		TabLayouts   []struct {
+			Height   int
+			TitleRow int `json:"title_row"`
+		} `json:"tab_pointer_layouts"`
+		Tabs  []ui.TabItem
+		Tree  []ui.TreeNode
+		Cases []struct {
 			Kind, Source, Target, Position, Error, Parent string
 			Order, Locked                                 []string
 			Deny                                          bool
@@ -27,6 +31,30 @@ func TestSharedDropRequests(t *testing.T) {
 	}
 	if e = json.Unmarshal(b, &f); e != nil {
 		t.Fatal(e)
+	}
+	for _, layout := range f.TabLayouts {
+		tabs, _ := ui.NewTabs([]ui.TabItem{{ID: "a", Title: "A"}, {ID: "b", Title: "B"}})
+		var state ui.TabState
+		var drag ui.DragState
+		pointer := func(action string, x, y int) *ui.DropRequest {
+			return tabs.Drag(&state, &drag, ui.DragPointer{Action: action, X: x, Y: y, Width: 20, Height: layout.Height}, ui.DragOptions{}, nil)
+		}
+		for y := 0; y < layout.Height; y++ {
+			pointer("down", 3, y)
+			if drag.Captured() != (y == layout.TitleRow) {
+				t.Fatalf("height %d captured at y=%d", layout.Height, y)
+			}
+			drag.Cancel()
+			pointer("down", 3, layout.TitleRow)
+			pointer("move", 11, y)
+			if drag.Allowed != (y == layout.TitleRow) {
+				t.Fatalf("height %d preview at y=%d", layout.Height, y)
+			}
+			drop := pointer("up", 11, y)
+			if (drop != nil) != (y == layout.TitleRow) || (drop != nil && drop.TargetID != "b") {
+				t.Fatalf("height %d drop at y=%d: %+v", layout.Height, y, drop)
+			}
+		}
 	}
 	for _, c := range f.Cases {
 		t.Run(c.Kind+"/"+c.Source+"/"+c.Target+"/"+c.Position+"/"+c.Error, func(t *testing.T) {
@@ -351,6 +379,7 @@ func TestDragViewsPhysicalFeedback(t *testing.T) {
 				tv.SetRect(0, 1, 30, 8)
 				tv.ASCII = ascii
 				tv.Drag = &ui.DragState{}
+				tv.DragOptions.HoverExpand = true
 				tv.Draw(screen)
 				screen.Show()
 				th := tv.MouseHandler()
@@ -359,9 +388,13 @@ func TestDragViewsPhysicalFeedback(t *testing.T) {
 				tv.Draw(screen)
 				screen.Show()
 				cells, sw, _ := screen.GetContents()
-				marker := "↳"
+				arrow, marker := "▾", "↳"
 				if ascii {
+					arrow = "v"
 					marker = "+"
+				}
+				if string(cells[5*sw+4].Runes) != arrow || ts.Expanded["c"] {
+					t.Fatal("preview expansion", theme, profile, ascii)
 				}
 				if string(cells[5*sw].Runes) != marker || string(cells[3*sw+8].Runes) != "界" {
 					t.Fatal("tree marker/wide glyph", theme, profile, ascii)

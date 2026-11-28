@@ -150,12 +150,13 @@ public:
   }
 private:
   friend class DragState;
+  static int title_row(int height) { return height >= 3 ? 1 : 0; }
   void draw_rail(Canvas &c, Rect r, const std::vector<TabCell> &views,
                  int start, bool has_focus, bool ascii) const {
     c.fill(r);
     if (r.height <= 0) return;
     const std::string edge = ascii ? "|" : "│", dash = ascii ? "-" : "─";
-    const int y = r.y + (r.height >= 3);
+    const int y = r.y + title_row(r.height);
     const auto border = c.palette.text_on_surface("hint", c.surface_role);
     auto line = [&](int count) {
       std::string out;

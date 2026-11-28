@@ -2,7 +2,7 @@
 
 **한국어 (기본)** · [English](README.en.md)
 
-[candidate.json](candidate.json)은 Go/Python/Node.js/Rust가 함께 읽는 참조 데이터이고 [schema.json](schema.json)은 JSON 구조를 설명하는 스키마입니다. 형식 식별자 `tuivory.tokens.draft`는 초안 구분자이며 제품 버전이 아닙니다. DTCG 호환이나 공개 API 안정성을 보장하지 않습니다.
+[candidate.json](candidate.json)은 공통 팔레트 데이터이고 [schema.json](schema.json)은 JSON 구조를 설명하는 스키마입니다. 형식 식별자 `tuivory.tokens.draft`는 초안 구분자이며 제품 버전이 아닙니다. DTCG 호환이나 공개 API 안정성을 보장하지 않습니다.
 
 ```json
 {
@@ -31,6 +31,8 @@ python3 tools/export_tokens.py
 python3 tools/export_tokens.py --check
 ```
 
-공통 원본은 이 디렉터리의 JSON이며 Go 소스는 두지 않습니다. 생성 도구는 같은 내용을 `go/internal/tokens/candidate.json`과 `rust/src/data/candidate.json`에도 기록합니다. 이 생성 복사본은 Go·Rust 패키지의 독립 배포와 내장을 위한 것이며 수동 편집하지 않습니다. `--check`는 원본 CSV·공통 JSON·Go·Rust 배포 사본이 모두 같은지 확인합니다. Go·Rust 프로젝트는 저장소의 다른 디렉터리 없이도 사용할 수 있고 Python·JavaScript는 공통 원본을 직접 읽습니다.
+생성 도구는 Go·Rust 패키지에 내장할 `go/internal/tokens/candidate.json`과 `rust/src/data/candidate.json`을 기록합니다. 팔레트는 원본 CSV에서 수정합니다.
 
-원본 역할의 배경과 실제 컴포넌트 바탕은 구분합니다. 평문에 raw 역할의 배경을 그대로 덮지 않으며, 실제 표면 위 전경 대비도 확인합니다. 입력·선택·수정·사용자 배경은 보존합니다. [표면 규칙](../surfaces.md).
+공통 JSON이 팔레트 원본입니다. `tools/export_tokens.py --check`는 CSV·공통 JSON·Go/Rust 내장 사본을 비교합니다. `tools/export_language_data.py --check`는 Python·TypeScript/JavaScript·C·C++·Java에 생성된 팔레트 데이터를 확인합니다. 설치한 패키지는 내장된 데이터를 사용합니다.
+
+원본 역할의 배경과 실제 컴포넌트 바탕은 구분합니다. 평문은 실제 표면의 바탕에 그려 전경 대비를 확인합니다. 입력·선택·수정·사용자 배경은 보존합니다. [표면 규칙](../surfaces.md)

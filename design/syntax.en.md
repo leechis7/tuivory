@@ -11,7 +11,7 @@
 | Rendering | Graphemes/cells/CJK, palettes, state/scroll/editing | Composition/global keys/search query |
 | Business | None | Execution/dangerous SQL/transactions/DB/Oracle metadata |
 
-Core does not require every source analyzer. Go selects analysis through root API calls and initializes vocabulary at construction. Rust syntax-sql is default-off, independent of rendering features. No new runtime/native-tool/database dependency. Preserve a value contract suitable for future Python/JS/TS/C/C++ adapters.
+Core does not require every source analyzer. Go selects analysis through root API calls and initializes vocabulary at construction. Rust syntax-sql is default-off, independent of rendering features. No new runtime/native-tool/database dependency. The five independent SDKs also implement the [SQL analysis API](../docs/language-syntax.en.md).
 
 ## Tokens and application
 

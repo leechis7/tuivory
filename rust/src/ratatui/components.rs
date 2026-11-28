@@ -1,7 +1,7 @@
 use super::Styles;
 use crate::components::{
     LineRun, SplitControl, SplitLayout, SplitSide, SplitSpec, SplitState, TabState, Tabs,
-    split_glyph,
+    split_glyph, tab_title_row,
 };
 use ::ratatui::{
     buffer::Buffer,
@@ -71,7 +71,7 @@ impl StatefulWidget for TabsWidget<'_> {
             .as_ref()
             .filter(|d| d.phase == "dragging")
             .map(|d| (d.target_id.clone(), d.position, d.allowed));
-        let y = area.y + u16::from(area.height >= 3);
+        let y = area.y + tab_title_row(usize::from(area.height));
         let (edge, dash, tl, tr, bl, br) = if self.ascii {
             ("|", "-", "+", "+", "+", "+")
         } else {

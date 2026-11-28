@@ -455,6 +455,7 @@ public:
         reset("cancel");
       return std::nullopt;
     }
+    const bool on_title_row = p.y == Tabs::title_row(p.height);
     if (p.action == "down") {
       reset("");
       if (p.x < 0 || p.x >= p.width || p.y < 0 || p.y >= p.height)
@@ -464,7 +465,7 @@ public:
       int first = 0, scroll = 0;
       std::set<std::string> expanded;
       if constexpr (std::is_same_v<Model, Tabs>) {
-        if (p.y)
+        if (!on_title_row)
           return std::nullopt;
         for (auto c : preview.layout(p.width))
           if (c.start <= p.x && p.x < c.start + c.width && !c.disabled) {
@@ -506,7 +507,7 @@ public:
       std::optional<DropRequest> raw;
       std::string error = "outside";
       if constexpr (std::is_same_v<Model, Tabs>) {
-        if (o.auto_scroll && p.action == "move") {
+        if (on_title_row && o.auto_scroll && p.action == "move") {
           if (p.x <= 0)
             first_ = std::max(0, first_ - 1);
           else if (p.x >= p.width - 1)
@@ -514,7 +515,7 @@ public:
                 std::min(std::max(0, int(m.items().size()) - 1), first_ + 1);
         }
         for (auto c : tab_cells(m, p.width, first_))
-          if (p.x >= 0 && p.x < p.width && p.y == 0 && c.start <= p.x &&
+          if (p.x >= 0 && p.x < p.width && on_title_row && c.start <= p.x &&
               p.x < c.start + c.width) {
             raw = DropRequest{source_id, c.id,
                               p.x - c.start >= c.width / 2 ? "after" : "before",
@@ -600,7 +601,7 @@ public:
     if constexpr (std::is_same_v<Model, Tabs>) {
       auto views = tab_cells(m, r.width, first_);
       m.draw_rail(child,{0,0,r.width,r.height},views,first_,focused,ascii);
-      marker_y = r.height >= 3;
+      marker_y = Tabs::title_row(r.height);
       auto target = std::find_if(views.begin(), views.end(),
                                  [&](auto c) { return c.id == target_id; });
       marker_x =
@@ -611,31 +612,8 @@ public:
     } else {
       auto rows = tree_rows(m, r.height);
       for (int y = 0; y < r.height && scroll_ + y < int(rows.size()); y++) {
-        auto n = rows[scroll_ + y];
-        bool selected = m.selected == n.id;
-        auto arrow = m.is_branch(n.id) ? expanded_.count(n.id)
-                                             ? ascii ? "v" : "▾"
-                                         : ascii ? ">"
-                                                 : "▸"
-                                       : " ";
-        auto icon = ascii ? n.ascii_icon : n.icon;
-        auto text = std::string(m.depth_of(n.id) * 2, ' ') + arrow + " " +
-                    (icon.empty() ? "" : icon + " ") + n.name +
-                    (n.secondary.empty() ? "" : "  " + n.secondary) +
-                    (n.count ? " (" + std::to_string(*n.count) + ")" : "");
-        auto gs = graphemes(text);
-        std::size_t start = 0;
-        int skipped = 0;
-        while (start < gs.size() && skipped < m.horizontal)
-          skipped += cells(gs[start++].text);
-        text.clear();
-        for (auto i = start; i < gs.size(); i++)
-          text += gs[i].text;
-        child.write(0, y,
-                    std::string(selected ? "> " : "  ") +
-                        clip(text, std::max(0, r.width - 2), true),
-                    selected ? "selection" : "body", focused && selected,
-                    r.width);
+        const auto &node = rows[scroll_ + y];
+        m.draw_row(child, 0, y, r.width, node, expanded_.count(node.id), focused, ascii);
       }
       auto at = std::find_if(rows.begin(), rows.end(),
                              [&](auto n) { return n.id == target_id; });

@@ -47,6 +47,8 @@ C의 진행·데이터 layout은 소유하는 `TuiFeedbackView`를 반환합니�
 
 [공유 사례](../design/feedback-cases.json), 중요한 알림 유지·포화·만료·요청 불변성·원본 소유권·C 만료 결과 수명·비활성 클릭·grapheme 액션 경계·진행/상태·외부 SDK/JAR/wheel/npm과 실제 PTY를 검사합니다. [검증 기록](evidence/language-feedback-results.json)은 로컬·CI·dev·제품 게시를 구분합니다.
 
+아래 C·C++·Java 캡처에는 이전 비활성 색상이 표시됩니다. 현재 색상은 Python·JavaScript 캡처에서 확인할 수 있습니다. [비활성 상태 가이드](disabled-states.md)
+
 | 언어 | 한글 화면 |
 | --- | --- |
 | Python | ![Python 알림](images/language-python-feedback.png) |
