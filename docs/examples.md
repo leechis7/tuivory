@@ -73,7 +73,7 @@ Rust 통합 예제에서 `--demo catalog --mode dialog --lang ko`로 확인창�
 
 [공통 컴포넌트 정적 배치](examples-components.txt)는 언어와 무관한 참고 예시입니다.
 
-시작 템플릿과 정적 배치 예시의 라벨은 한국어이며, 현재 [견본](playground.md)은 `--lang en`으로 영어 UI를 제공합니다.
+시작 템플릿은 한국어 라벨을 사용하며 [견본](playground.md)은 `--lang en`으로 영어 UI를 제공합니다.
 
 ## 공통 Tree 예제
 
@@ -121,4 +121,4 @@ Go 팝업·외부 카드의 적용 코드는 [오버레이 그리기](overlay-dr
 
 TVR-7 0.11.1: [실제 그리드 커서·backend 연결](grid-workspace.md). 0.11.1에서 실제 커서를 사용하려면 Go NewCursorScreen/NewGridView, Rust GridWidget::render_frame을 사용합니다.
 
-[Python·TypeScript/JavaScript·C·C++·Java 독립 지원](languages.md): 미배포 패키지와 통합 예제입니다. [그리드 조작과 키](language-grid.md)를 참고합니다. 구현과 런타임은 언어별로 독립적이며 기존 공개 0.11.1은 유지합니다.
+Python·TypeScript/JavaScript·C·C++·Java용 패키지는 0.12.0부터 제공합니다. [언어별 설치](installation.md) · [그리드 예제 조작](language-grid.md)

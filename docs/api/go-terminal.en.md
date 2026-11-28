@@ -1,4 +1,4 @@
-# Go terminal API — source (0.12.6)
+# Go terminal API — source (0.12.7)
 
 [한국어 (default)](go-terminal.md) · **English**
 

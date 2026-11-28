@@ -4,6 +4,8 @@
 
 TVR-18 is available starting with 0.10.0. Go and Rust share request semantics and state transitions. Dragging is opt-in and covers tab reordering and tree reorder/reparenting. Existing splitter resizing and grid range selection remain separate interactions.
 
+Tab drags use the title row inside the component. With coordinates relative to its top edge, this is row 0 at heights 1 and 2, or row 1 at heights 3 and above. Press, preview and release all use that same row. Decorative rows and empty tab space reject drops. [Five independent SDKs](language-drag.en.md)
+
 ## Requests and application
 
 `DropRequest` contains source/target stable IDs, `before`/`after`/`inside`, and a model revision for change detection. `inside` appends a last child and requires a tree branch. Reject self/descendant moves, missing IDs, disabled tabs, locked source/targets, unchanged positions and stale requests.

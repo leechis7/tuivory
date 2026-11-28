@@ -2,7 +2,53 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
+/* Compare the public ANSI buffer for one cell to the expected semantic style. */
+static void check_tree_cell(TuiCanvas *source, int x, const char *glyph,
+                            const char *role, int focused) {
+  TuiCanvas *actual = tui_canvas_new(1, 1, "dark", "truecolor");
+  TuiCanvas *expected = tui_canvas_new(1, 1, "dark", "truecolor");
+  assert(actual && expected && tui_canvas_surface(expected, "editor") == TUI_OK);
+  assert(tui_canvas_blit(actual, source, (TuiRect){x, 1, 1, 1}, 0, 0) == TUI_OK);
+  assert(tui_canvas_write(expected, 0, 0, glyph, role, focused, 1) == TUI_OK);
+  char *a = tui_canvas_ansi(actual), *b = tui_canvas_ansi(expected);
+  assert(a && b && !strcmp(a, b));
+  tui_string_free(a);
+  tui_string_free(b);
+  tui_canvas_free(actual);
+  tui_canvas_free(expected);
+}
+
+static void tree_presentation(void) {
+  TuiNode nodes[] = {{.id = "root", .name = "Root"},
+                     {.id = "leaf", .name = "x한B", .secondary = "DETAIL", .has_count = 1}};
+  TuiTree *tree = tui_tree_new(nodes, 2);
+  TuiCanvas *c = tui_canvas_new(24, 2, "dark", "truecolor");
+  TuiRect area = {0, 0, 24, 2};
+  assert(tree && c && tui_canvas_surface(c, "editor") == TUI_OK);
+  for (int ascii = 0; ascii <= 1; ++ascii) {
+    assert(tui_tree_draw(tree, c, area, 1, ascii) == TUI_OK);
+    char *line = tui_canvas_line(c, 1);
+    assert(strstr(line, ascii ? "  . x한B (0)  DETAIL" : "  · x한B (0)  DETAIL") == line);
+    tui_string_free(line);
+    check_tree_cell(c, 10, "0", "body", 0);
+    check_tree_cell(c, 14, "D", "hint", 0);
+  }
+  tui_tree_handle(tree, "pan_right", 2);
+  assert(tui_tree_draw(tree, c, area, 1, 0) == TUI_OK);
+  char *line = tui_canvas_line(c, 1);
+  assert(strstr(line, "   B (0)  DETAIL") == line);
+  tui_string_free(line);
+  tui_tree_handle(tree, "pan_left", 2);
+  tui_tree_handle(tree, "down", 2);
+  assert(tui_tree_draw(tree, c, area, 1, 0) == TUI_OK);
+  check_tree_cell(c, 14, "D", "selection", 1);
+  check_tree_cell(c, 23, " ", "selection", 1);
+  tui_tree_free(tree);
+  tui_canvas_free(c);
+}
+
 int main(void) {
+  tree_presentation();
   TuiNode nodes[] = {{.id = "r", .name = "Root"},
                      {.id = "g", .name = "Group", .parent = "r"},
                      {.id = "a", .name = "한글 👩‍💻", .parent = "g"},

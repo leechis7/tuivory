@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	tcell "github.com/leechis7/tuivory/go/terminal"
 	ui "github.com/leechis7/tuivory/go"
+	tcell "github.com/leechis7/tuivory/go/terminal"
 	tview "github.com/leechis7/tuivory/go/ui"
 )
 
@@ -162,4 +162,42 @@ func TestTreeTwelvePalettesFocusLiteralTextAndWideClipping(t *testing.T) {
 	}
 	view.SetRect(0, 0, 0, 0)
 	view.Draw(screen)
+}
+
+func TestTreeLeafPresentationAndWidePan(t *testing.T) {
+	zero := uint64(0)
+	tree, err := ui.NewTree([]ui.TreeNode{{ID: "root", Name: "Root"}, {ID: "leaf", Name: "x한B", Secondary: "DETAIL", Count: &zero}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens, _ := ui.CandidateTokens()
+	raw, _ := tokens.Palette("dark", "truecolor")
+	palette, _ := ui.Resolve(raw)
+	state := &ui.TreeState{}
+	view, _ := ui.NewTreeView(tree, state, palette)
+	screen := drawingScreen(t)
+	screen.SetSize(24, 2)
+	view.SetBorder(false)
+	view.SetRect(0, 0, 24, 2)
+	for _, ascii := range []bool{false, true} {
+		view.ASCII = ascii
+		view.Draw(screen)
+		screen.Show()
+		output, width, _ := screen.GetContents()
+		arrow := "·"
+		if ascii {
+			arrow = "."
+		}
+		hint, _ := ui.TextOnSurface(palette, "hint", "surface")
+		if string(output[width+2].Runes) != arrow || string(output[width+10].Runes) != "0" || string(output[width+14].Runes) != "D" || output[width+14].Style != hint {
+			t.Fatal("incorrect leaf, count or secondary style", ascii)
+		}
+	}
+	state.Horizontal = 4
+	view.Draw(screen)
+	screen.Show()
+	output, width, _ := screen.GetContents()
+	if string(output[width+2].Runes) != " " || string(output[width+3].Runes) != "B" {
+		t.Fatal("pan through wide glyph changed its neighbor's column")
+	}
 }

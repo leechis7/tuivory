@@ -41,6 +41,8 @@ The `+` marks the popup anchor. While open, the host blocks background editor in
 
 Validation covers [shared cases](../design/menu-cases.json), atomic invalid updates, narrow rows/bars/placement, 12 palettes, C/C++ memory checks, isolated static SDK/JAR/wheel/npm consumers and actual PTY output. [Evidence](evidence/language-menu-results.json) distinguishes local checks, CI, dev merges and product publication.
 
+The C, C++ and Java screenshots predate the disabled item color change. The Python and JavaScript menu bar screenshots show the current color in the open menu. [Disabled state guide](disabled-states.en.md)
+
 | Language | Menu bar and popup | Context menu |
 | --- | --- | --- |
 | Python | ![Python menu](images/language-python-menu-en.png) | ![Python context menu](images/language-python-context-menu-en.png) |

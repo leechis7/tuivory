@@ -15,7 +15,7 @@ Tuivory는 선택적 강조용 분석기, 공통 토큰과 렌더러를 제공�
 | Rust 소스 | 분류 명세만 제공 | 분류 명세만 제공 |
 | 자체 분석기 | `SyntaxAnalyzer` / `SyntaxAnalyzerFunc` | `syntax::SyntaxAnalyzer`, 구현체 또는 함수/클로저 |
 
-SDK 구현 언어와 강조 대상 언어는 별개입니다. Go 앱도 Rust 앱도 현재 SQL을 분석할 수 있습니다. Python·JS/TS·C·C++는 후속 SDK 대상입니다.
+기본 SQL 분석기는 일곱 SDK에서 사용할 수 있습니다. Python·TypeScript/JavaScript·C·C++·Java도 각자의 API를 제공합니다. SDK를 구현한 언어와 문법 강조 대상 언어는 별개입니다. [다섯 독립 SDK의 SQL 분석 API](language-syntax.md)
 
 ## Go: Tuivory 한 번만 import
 

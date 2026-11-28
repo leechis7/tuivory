@@ -18,7 +18,7 @@ class Dialogs(unittest.TestCase):
             for colors in ['8','16','256','truecolor']:
                 for ascii in (False,True):
                     d=self.dialog();c=ui.Canvas(40,12,ui.Palette(theme,colors));d.draw(c,ui.Rect(0,0,40,12),ascii=ascii);hit=next(r for r,id,off in d._hits if id=='cancel');self.assertTrue(hit.x+hit.width<=40);self.assertIn('Cancel',c.lines()[hit.y]);self.assertIsNone(c.cursor);self.assertEqual(d.click(hit.x,hit.y).id,'cancel')
-                    d.draw(c,ui.Rect(0,0,40,12),ascii=ascii);buttons=d.buttons;buttons[-1].disabled=True;d.set_buttons(buttons);self.assertEqual(d.click(hit.x,hit.y).kind,'');d.draw(c,ui.Rect(0,0,40,12),ascii=ascii);off=next(r for r,id,disabled in d._hits if id=='cancel');focus=d.focused;self.assertEqual(d.click(off.x,off.y).kind,'');self.assertEqual(d.focused,focus);self.assertTrue(c.data[off.y][off.x].style.dim)
+                    d.draw(c,ui.Rect(0,0,40,12),ascii=ascii);buttons=d.buttons;buttons[-1].disabled=True;d.set_buttons(buttons);self.assertEqual(d.click(hit.x,hit.y).kind,'');d.draw(c,ui.Rect(0,0,40,12),ascii=ascii);off=next(r for r,id,disabled in d._hits if id=='cancel');focus=d.focused;self.assertEqual(d.click(off.x,off.y).kind,'');self.assertEqual(d.focused,focus);self.assertEqual(c.data[off.y][off.x].style,c.palette.text_on_surface('disabled'))
                     for w in range(12):
                         tiny=ui.Canvas(w,5,c.palette);layout=d.draw(tiny,ui.Rect(0,0,w,5),ascii=ascii)
                         for r,id,disabled in d._hits:self.assertTrue(0<=r.x<r.x+r.width<=w and 0<=r.y<5)

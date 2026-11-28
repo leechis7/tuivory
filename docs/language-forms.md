@@ -45,6 +45,8 @@ TVR-15·16·30·31·32의 단계입니다. 다섯 언어가 자체 `Form`·`Cont
 
 ![JavaScript 폼](images/language-javascript-form.png)
 
+아래 C·C++·Java 캡처에는 비활성 체크박스의 이전 색상이 표시됩니다. 위 Python·JavaScript 캡처에서 현재 색상을 확인할 수 있습니다. [비활성 상태 가이드](disabled-states.md)
+
 ![C 폼](images/language-c-form.png)
 
 ![C++ 폼](images/language-cpp-form.png)

@@ -1,7 +1,7 @@
 """Exercise document model behavior through actual independent example PTYs."""
 import fcntl,json,os,re,struct,termios,time
 from pathlib import Path
-from ansi_cells import complete_frame,read_cells
+from ansi_cells import disabled_style, complete_frame,read_cells
 ROOT=Path(__file__).resolve().parents[1]
 def check_document_example(language,lang,theme,colors,ascii,master,slave,process,captured,screen,drain):
     palette=json.loads((ROOT/'design/tokens/candidate.json').read_text())['palettes'][theme+'-'+colors]
@@ -31,7 +31,7 @@ def check_document_example(language,lang,theme,colors,ascii,master,slave,process
     key('s');wait(lambda:frame()[3,1][2]==palette['edited']['background'],'search background')
     key('v');wait_text('Viewer'if lang=='en'else'보기');assert b'\x1b[?25h'not in trailer(),(language,'viewer cursor leak')
     key('v');wait_text('Editor'if lang=='en'else'편집');cursor(3,1)
-    key('x');wait_text('Disabled on'if lang=='en'else'비활성 on');wait(lambda:frame()[3,1][4],'disabled text Dim');assert b'\x1b[?25h'not in trailer(),(language,'disabled cursor leak')
+    key('x');wait_text('Disabled on'if lang=='en'else'비활성 on');wait(lambda:frame()[3,1][1:6] == disabled_style(palette, 'editor'),'disabled text style');assert b'\x1b[?25h'not in trailer(),(language,'disabled cursor leak')
     send('click 3 2',b'\x1b[<0;4;3M');send('insert Z',b'Z');assert 'Z'not in visible(),(language,'disabled insert accepted')
     key('x');wait_text('Disabled off'if lang=='en'else'비활성 off');cursor(3,1)
     if language!='java':

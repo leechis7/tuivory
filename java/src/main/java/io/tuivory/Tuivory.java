@@ -218,7 +218,8 @@ public final class Tuivory {
         throw new IllegalArgumentException("unknown role");
       int[] t =
           Data.PALETTES[(theme * 4 + profile) * Data.ROLES.length + index];
-      return new Style(t[0], t[1], t[2] != 0, role.equals("disabled"), focused);
+      boolean disabled = role.equals("disabled");
+      return new Style(t[0], t[1], t[2] != 0 && !disabled, disabled && profile == 0, focused && !disabled);
     }
     public Style textOnSurface(String role, String surface) {
       return textOnSurface(role, surface, false);
@@ -233,7 +234,7 @@ public final class Tuivory {
         foreground = base.foreground;
       boolean disabled = role.equals("disabled");
       return new Style(foreground, base.background, disabled ? false : text.bold,
-          text.dim || disabled, focused && !disabled);
+          disabled && (text.dim || foreground == base.foreground), focused && !disabled);
     }
     public Style controlOnSurface(State state, String surface, boolean focused) {
       String role = state.role();
@@ -609,24 +610,50 @@ public final class Tuivory {
       c.fill(r, "surface");
       var rows = reconcile(r.height);
       for (int y = 0; y < r.height && scroll + y < rows.size(); y++) {
-        var n = rows.get(scroll + y);
-        boolean current = n.id.equals(selected);
-        String arrow = branches.contains(n.id) ? expanded.contains(n.id) ? ascii ? "v" : "▾"
-                : ascii                                                  ? ">"
-                                                                         : "▸"
-                                               : " ",
-               icon = ascii ? n.asciiIcon : n.icon;
-        String text = "  ".repeat(depth.get(n.id)) + arrow + " "
-            + (icon.isEmpty() ? "" : icon + " ") + n.name
-            + (n.secondary.isEmpty() ? "" : "  " + n.secondary)
-            + (n.count == null ? "" : " (" + n.count + ")");
-        var parts = graphemes(text);
-        int start = 0, skipped = 0;
-        while (start < parts.size() && skipped < horizontal) skipped += cells(parts.get(start++));
-        text = String.join("", parts.subList(start, parts.size()));
-        c.write(r.x, r.y + y, (current ? "> " : "  ") + clip(text, Math.max(0, r.width - 2), true),
-            current ? "selection" : "body", focused && current, r.width);
+        var node = rows.get(scroll + y);
+        drawRow(c, r.x, r.y + y, r.width, node, expanded.contains(node.id), focused, ascii);
       }
+    }
+
+    private void drawRow(Canvas canvas, int x, int y, int width, Node node,
+        boolean isExpanded, boolean focused, boolean ascii) {
+      boolean current = node.id.equals(selected);
+      String role = current ? "selection" : "body";
+      if (current && width > 0)
+        canvas.write(x, y, ">" + " ".repeat(width - 1), role, focused, width);
+
+      String arrow = ascii ? "." : "·";
+      if (branches.contains(node.id))
+        arrow = isExpanded ? (ascii ? "v" : "▾") : (ascii ? ">" : "▸");
+      String icon = ascii ? node.asciiIcon : node.icon;
+      String primary = "  ".repeat(depth.get(node.id)) + arrow + " "
+          + (icon.isEmpty() ? "" : icon + " ") + node.name
+          + (node.count == null ? "" : " (" + node.count + ")");
+      int column = paintSpan(canvas, x, y, width, 2 - horizontal, primary, role, current && focused);
+      paintSpan(canvas, x, y, width, column, "  " + node.secondary,
+          current ? "selection" : "hint", current && focused);
+    }
+
+    private static int paintSpan(Canvas canvas, int x, int y, int width, int column,
+        String text, String role, boolean focused) {
+      if (column >= width)
+        return column;
+      if (column < 2) {
+        text = clean(text);
+        int skip = 0;
+        for (String glyph : graphemes(text)) {
+          if (column >= 2)
+            break;
+          column += clusterWidth(glyph);
+          skip += glyph.length();
+        }
+        text = text.substring(skip);
+      }
+      if (!text.isEmpty() && column < width) {
+        canvas.write(x + column, y, text, role, focused, width - column);
+        column += cells(text);
+      }
+      return column;
     }
   }
   public static final class Tab {
@@ -647,6 +674,10 @@ public final class Tuivory {
   }
   public record TabCell(String id, String text, int start, int width, boolean active,
       boolean focused, boolean disabled) {}
+  private static int tabTitleRow(int height) {
+    return height >= 3 ? 1 : 0;
+  }
+
   public static final class Tabs {
     public DropRequest requestDrop(
         String source, String target, String position, DragOptions options, DropPolicy allow) {
@@ -778,7 +809,7 @@ public final class Tuivory {
       c.fill(r, "surface");
       if (r.height <= 0) return;
       String edge = ascii ? "|" : "│", dash = ascii ? "-" : "─";
-      int y = r.y + (r.height >= 3 ? 1 : 0);
+      int y = r.y + tabTitleRow(r.height);
       var border = c.palette.textOnSurface("hint",c.surfaceRole);
       if (r.height >= 2) c.writeStyle(r.x,y+1,dash.repeat(r.width),border,r.width);
       if (start > 0) c.writeStyle(r.x,y,"<",border,1);
@@ -5394,8 +5425,9 @@ public final class Tuivory {
     private GridCellInfo info(GridRecord r, GridColumn c) {
       var i = cellProvider == null ? new GridCellInfo()
                                    : invoke(() -> cellProvider.info(r.copy(), c.copy())).copy();
-      i.state =
-          gridCombine(gridCombine(i.state, r.state), r.cellStates.getOrDefault(c.id, new State()));
+      var rowState = copyState(r.state);
+      rowState.edited = false;
+      i.state = gridCombine(gridCombine(i.state, rowState), r.cellStates.getOrDefault(c.id, new State()));
       i.isNull = i.isNull || r.cells.containsKey(c.id) && r.cells.get(c.id) == null;
       return i;
     }
@@ -5941,7 +5973,7 @@ public final class Tuivory {
             cells(info.hasDisplay ? info.display
                     : info.isNull ? labels.nullText
                                   : gridRaw(r, id))
-                + (info.state.edited && config.showCellMarkers ? 2 : 0));
+                + (info.state.edited ? 2 : 0));
       }
       return resizeColumn(id, Math.max(1, Math.min(4096, w + 2 * config.padding)));
     }
@@ -5994,7 +6026,7 @@ public final class Tuivory {
                                            : gridRaw(r, c.id);
             w = Math.max(w,
                 cells(value) + 2 * config.padding
-                    + (info.state.edited && config.showCellMarkers ? 2 : 0));
+                    + (info.state.edited ? 2 : 0));
           }
           c.width = Math.max(co.minWidth, Math.min(co.maxWidth, w));
         }
@@ -6105,7 +6137,7 @@ public final class Tuivory {
         return Optional.empty();
       var col = columns.stream().filter(c -> c.id.equals(span.id())).findFirst().orElseThrow();
       var info = info(record(i), col);
-      int extra = info.state.edited && config.showCellMarkers ? 2 : 0,
+      int extra = info.state.edited ? 2 : 0,
           room = span.width() - 2 * config.padding - extra,
           y = geo.headerRows() + (i - geo.top()) * geo.stride();
       if (room <= 0 || y >= height - geo.footerRows())
@@ -6166,6 +6198,9 @@ public final class Tuivory {
       var o = config;
       var child = new Canvas(
           r.width(), r.height(), canvas.palette, o.useSurface ? "surface" : canvas.surfaceRole);
+      var bodyStyle = child.palette.style("body");
+      var currentRowStyle = new Style(bodyStyle.foreground(), bodyStyle.background(), true, false, false);
+      boolean markCurrent = child.palette.style("grid.active").background() == child.palette.style("grid.range").background();
       String currentId = columnId(), sep = ascii || o.ascii ? "|" : "│",
              horizontal = ascii || o.ascii ? "-" : "─";
       var byId = new HashMap<String, GridColumn>();
@@ -6193,7 +6228,7 @@ public final class Tuivory {
         if (geo.gutter() > 0) {
           String number = o.rowNumbers ? String.valueOf(i + 1) : "";
           String mark = !o.rowNumbers ? "" : draft == GridRowDraft.ADDED ? "+" :
-              draft == GridRowDraft.MODIFIED ? "*" : draft == GridRowDraft.DELETED ? (ascii || o.ascii ? "-" : "−") : "";
+              draft == GridRowDraft.MODIFIED ? "*" : draft == GridRowDraft.DELETED ? (ascii || o.ascii ? "-" : "−") : record.state.edited ? "*" : "";
           int room = Math.max(0, geo.gutter() - 1);
           if (!mark.isEmpty() && number.length() > room)
             number = number.substring(number.length() - room);
@@ -6216,17 +6251,16 @@ public final class Tuivory {
               : state.invalid                    ? "error"
               : active && o.highlightCell        ? "grid.active"
               : state.edited && o.preserveEdited ? "edited"
-              : o.highlightRow && i == row || inRange && selected != null
-                  ? "grid.range"
+              : inRange && selected != null ? "grid.range"
+              : state.edited ? "edited"
+              : o.highlightRow && i == row ? "grid.current-row"
               : o.striped && i % 2 == 1 ? "surface"
                                         : "body";
           if (editing)
             role = edit.pending ? "hint" : !edit.error.isEmpty() ? "error" : "field";
-          int pad = Math.min(o.padding, span.width() / 2);
-          String marker =
-              state.edited && (o.showCellMarkers || role.equals("grid.active"))
-                  ? "* "
-                  : "";
+          boolean cue = role.equals("grid.active") && markCurrent && (span.width() > 1 || !state.edited);
+          String marker = (cue ? ">" : "") + (state.edited ? "* " : "");
+          int pad = Math.min(o.padding, Math.max(0, (span.width() - marker.stripTrailing().length()) / 2));
           int room = Math.max(0, span.width() - 2 * pad - marker.length());
           String text;
           if (editing)
@@ -6256,9 +6290,12 @@ public final class Tuivory {
           }
           String value = " ".repeat(pad) + marker + text;
           value += " ".repeat(Math.max(0, span.width() - cells(value)));
-          child.write(span.x(), y, value, role, false, span.width());
+          if (role.equals("grid.current-row"))
+            child.writeStyle(span.x(), y, value, currentRowStyle, span.width());
+          else
+            child.write(span.x(), y, value, role, false, span.width());
           if (draft == GridRowDraft.DELETED && dimDeletes && !editing && !state.edited &&
-              (role.equals("body") || role.equals("surface"))) {
+              (role.equals("body") || role.equals("surface") || role.equals("grid.current-row"))) {
             for (int x = span.x(); x < span.x() + span.width(); x++) {
               var cell = child.data[y][x];
               var style = cell.style;
@@ -6460,7 +6497,7 @@ public final class Tuivory {
                     .filter(c -> c.id.equals(hit.span().id()))
                     .findFirst()
                     .orElseThrow();
-      int extra = config.showCellMarkers && info(hit.row(), col).state.edited
+      int extra = info(hit.row(), col).state.edited
                       ? 2
                       : 0,
           pad = config.padding + extra,
@@ -7161,6 +7198,7 @@ public final class Tuivory {
           reset("cancel");
         return null;
       }
+      boolean onTitleRow = p.y() == tabTitleRow(p.height());
       if (p.action().equals("down")) {
         reset("");
         if (p.x() < 0 || p.x() >= p.width() || p.y() < 0 || p.y() >= p.height())
@@ -7169,7 +7207,7 @@ public final class Tuivory {
         int f = 0, s = 0;
         Set<String> e = new HashSet<>();
         if (model instanceof Tabs t) {
-          if (p.y() != 0)
+          if (!onTitleRow)
             return null;
           var preview = copy(t);
           for (var c : preview.layout(p.width()))
@@ -7213,14 +7251,14 @@ public final class Tuivory {
         DropRequest raw = null;
         String error = "outside";
         if (model instanceof Tabs t) {
-          if (o.autoScroll && p.action().equals("move")) {
+          if (onTitleRow && o.autoScroll && p.action().equals("move")) {
             if (p.x() <= 0)
               first = Math.max(0, first - 1);
             else if (p.x() >= p.width() - 1)
               first = Math.min(Math.max(0, t.items.size() - 1), first + 1);
           }
           for (var c : tabCells(t, p.width(), first))
-            if (p.x() >= 0 && p.x() < p.width() && p.y() == 0 && c.start() <= p.x()
+            if (p.x() >= 0 && p.x() < p.width() && onTitleRow && c.start() <= p.x()
                 && p.x() < c.start() + c.width()) {
               raw = new DropRequest(sourceId, c.id(),
                   p.x() - c.start() >= c.width() / 2 ? "after" : "before", revision);
@@ -7308,7 +7346,7 @@ public final class Tuivory {
       if (model instanceof Tabs t) {
         var views = tabCells(t, r.width(), first);
         t.drawRail(child,new Rect(0,0,r.width(),r.height()),views,first,focused,ascii);
-        my = r.height() >= 3 ? 1 : 0;
+        my = tabTitleRow(r.height());
         var target = views.stream().filter(c -> c.id().equals(targetId)).findFirst();
         mx = target.isEmpty()
             ? Math.max(0, Math.min(r.width() - 1, last.x()))
@@ -7318,25 +7356,8 @@ public final class Tuivory {
         var t = (Tree) model;
         var rows = treeRows(t, r.height());
         for (int y = 0; y < r.height() && scroll + y < rows.size(); y++) {
-          var n = rows.get(scroll + y);
-          boolean selected = t.selected.equals(n.id);
-          String arrow = t.branches.contains(n.id) ? expanded.contains(n.id) ? ascii ? "v" : "▾"
-                  : ascii                                                    ? ">"
-                                                                             : "▸"
-                                                   : " ";
-          String icon = ascii ? n.asciiIcon : n.icon;
-          String text = " ".repeat(t.depth.get(n.id) * 2) + arrow + " "
-              + (icon.isEmpty() ? "" : icon + " ") + n.name
-              + (n.secondary.isEmpty() ? "" : "  " + n.secondary)
-              + (n.count == null ? "" : " (" + n.count + ")");
-          var gs = graphemes(text);
-          int start = 0, skipped = 0;
-          while (start < gs.size() && skipped < t.horizontal) skipped += cells(gs.get(start++));
-          var out = new StringBuilder();
-          for (int i = start; i < gs.size(); i++) out.append(gs.get(i));
-          child.write(0, y,
-              (selected ? "> " : "  ") + clip(out.toString(), Math.max(0, r.width() - 2), true),
-              selected ? "selection" : "body", focused && selected, r.width());
+          var node = rows.get(scroll + y);
+          t.drawRow(child, 0, y, r.width(), node, expanded.contains(node.id), focused, ascii);
         }
         int at = -1;
         for (int i = 0; i < rows.size(); i++)

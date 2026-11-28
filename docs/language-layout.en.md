@@ -46,6 +46,8 @@ Run integrated `--demo layout`. The host handles `d` density changes and removal
 
 Checks cover [shared cases](../design/layout-cases.json), weighted remainders, skipped middle items, tiny bounds, source retention, Unicode hint keys, states, host-handled removal, external SDK/JAR/wheel/npm consumers and actual PTYs. [Evidence](evidence/language-layout-results.json) separates local checks, CI, dev and product publication.
 
+The C, C++ and Java screenshots below show the previous disabled colors. The Python and JavaScript screenshots show the current colors. [Disabled state guide](disabled-states.en.md)
+
 | Language | English screen |
 | --- | --- |
 | Python | ![Python layout](images/language-python-layout-en.png) |

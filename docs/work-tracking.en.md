@@ -2,7 +2,11 @@
 
 [한국어 (default)](work-tracking.md) · **English**
 
+For current package availability see [language support](languages.en.md). The issue states and test results below were recorded at the time of each milestone.
+
 Tuivory is independent. Its Jira project is named **Tuivory**, with key **TVR**. Check the actual TVR issue before feature or documentation work.
+
+## Historical milestones
 
 | Issue | Scope | Validation and publication |
 | --- | --- | --- |
@@ -14,13 +18,13 @@ Tuivory is independent. Its Jira project is named **Tuivory**, with key **TVR**.
 | [TVR-6](https://leechis7.atlassian.net/browse/TVR-6) | Go module epic | Remains open. Go go/v0.1.0 includes per-language output paths and shared APIs; see issue comments for CI/publication evidence |
 | [TVR-7](https://leechis7.atlassian.net/browse/TVR-7) | Go/Rust shared UI epic | In progress. Support audit, Tree, tabs, panels/splitters, status and breadcrumbs implemented, validated and committed locally in both languages. Distributed in v0.1.0; see comments for CI/publication evidence; real integration is separate |
 
-PR #1 merged as `5c3242ff17c719d7558d447c93477234f75fe698`. Both [dev CI](https://github.com/leechis7/tuivory/actions/runs/40062239810) and [main CI](https://github.com/leechis7/tuivory/actions/runs/40062241916) passed. This merge did not create a new tag or Release; the Go version at that time was `v0.0.1`; the current version is `v0.2.0`.
+PR #1 merged as `5c3242ff17c719d7558d447c93477234f75fe698`. Both [dev CI](https://github.com/leechis7/tuivory/actions/runs/40062239810) and [main CI](https://github.com/leechis7/tuivory/actions/runs/40062241916) passed. This merge did not create a new tag or Release; the Go version at that time was `v0.0.1`; [v0.2.0](release-0.2.0.en.md) shipped later.
 
 Integration branches are `main` and `dev`; work branches use `codex/actual-TVR-key-description`. The workflow is to do → in progress → review → done, with one task at a time. Feature changes include related documentation updates in Korean and English. Distinguish local checks, remote CI, publication, and tagged releases. Commits and GitHub publication require explicit approval for the change.
 
 Local validation for subsequent work is recorded in its TVR issue comments. Successful CI for the earlier PR does not validate subsequent local changes.
 
-Automatic GitHub development activity depends on GitHub for Atlassian repository access settings. Manual source links do not establish automatic integration. See the [roadmap](roadmap.en.md) for unimplemented language UI packages and real terminal validation.
+Automatic GitHub development activity depends on GitHub for Atlassian repository access settings. Manual source links do not establish automatic integration. See the [roadmap](roadmap.en.md) for language package milestones and terminal integration priorities.
 
 ## Static distribution follow-up
 

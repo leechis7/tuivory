@@ -2,6 +2,8 @@
 
 [한국어 (default)](component-audit.md) · **English**
 
+For current package availability see [language support](languages.en.md). The issue states and test results below were recorded at the time of each milestone.
+
 Re-audited on 2026-10-29, distinguishing published v0.2.0 from local TVR-17 commit `e34b824`. Boundary corrections, grid options and shared menus are integrated into dev and included in 0.3.0; keep the epic open. Current scope below takes precedence; the 2026-10-27 table is historical. [Boundary](component-boundary.en.md).
 
 ## Current support and host responsibilities

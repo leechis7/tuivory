@@ -30,6 +30,8 @@ Keyboard previous/next targets adjacent tabs or sibling nodes. Tree inside targe
 
 ## Pointer routing and rendering
 
+Pass zero-based coordinates within the full tab component and its actual height. A one- or two-row layout accepts a tab drag on row 0. A layout at least three rows tall accepts it on row 1, where the title is drawn. The same title row determines valid drop positions and the preview marker. A Tree preview uses the regular row renderer for leaf markers, counts and secondary hints.
+
 DragState defaults to disabled. Explicitly enable it, then pass component-local down/move/up/cancel coordinates and current width/height to pointer. Threshold zero selects the default two cells. Dragging begins when the larger horizontal/vertical displacement reaches the threshold. A sub-threshold up returns no request and an empty result so the host handles one normal click. A dragging up yields drop or reject and must not also click.
 
 Route captured move/up events outside the component to the same state. Cancel when hidden, capture is lost or application focus changes. Draw cancels stale gestures after data/selection/layout/palette/surface/glyph changes; an unfocused draw cancels. Custom renderers use preview_layout/previewLayout and render_key/renderKey with the same invalidation rules. C exposes tui_drag_*_preview, tui_drag_render_key and view.
@@ -48,9 +50,13 @@ Select --demo drag in each integrated example. Tab switches the target; [ / ] re
 
 Validation covers 22 shared movement cases, exact revisions, keyboard/capture, policy rechecks, stale contexts and independent previews. External C/C++ SDK consumers run ASan/UBSan and static linking; external Java17 JAR consumers inspect 24 actual ANSI feedback frames each. Bilingual theme/color/glyph PTY and installed-package evidence distinguishes local checks, CI and publication in [evidence](evidence/).
 
+The Python and JavaScript images show the updated dark, True Color example.
+
 ![Python drag example](images/language-python-drag-en.png)
 
 ![TypeScript/JavaScript drag example](images/language-javascript-drag-en.png)
+
+**Earlier C, C++ and Java captures, before the Tree, tab drag and disabled tab color corrections.**
 
 ![C drag example](images/language-c-drag-en.png)
 

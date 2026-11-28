@@ -2,7 +2,7 @@
 
 [한국어 (default)](patterns.md) · **English**
 
-These are draft shared design specifications. Adapters implement framework-specific key events and focus. See the [static layout example](examples-components.txt).
+These are draft shared design specifications. Adapters implement framework-specific key events and focus. See the [static layout example](examples-components.en.txt).
 
 | Component | Base state | Focus and selection | Input handling rules |
 | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ These are draft shared design specifications. Adapters implement framework-speci
 
 ## State composition
 
-Edited, selected, editing, and error states may overlap. Compose role foreground/background pairs and validate final contrast. If current-cell selection covers an edited background, retain `*` or an edited label. Markers belong to presentation, not actual values or copied data.
+Edited, selected, editing, and error states may overlap. Compose role foreground/background pairs and validate final contrast. A grid keeps `*` on the edited cell when the current-cell background covers its edited background. The row-number marker is independent. Markers belong to presentation, not actual values or copied data.
 
 ## Popups and terminal cells
 
@@ -30,12 +30,6 @@ Example spacing is two cells horizontally and one row vertically within cards, o
 
 Record problem → roles/states → keyboard/mouse interaction rules → limited-terminal fallback → validation scenes → known exceptions. Do not combine computed contrast and actual terminal observations into one pass marker.
 
-## Shared Tree implementation
+## Implementation and host responsibilities
 
-The tree specification above is implemented for Go/tview and Rust/Ratatui in the [Tree API](tree.en.md). Selection and input focus remain independent; hosts connect data, activation, and loading. Tabs, split panels, status, and breadcrumbs are implemented in the [shared workspace](workspace.en.md).
-
-## Common state and focus implementation
-
-[TVR-8](focus.en.md) provides public Go/Rust state composition, ID navigation, nested modal input routing, close requests and focus restoration. Inputs/forms are provided in 0.2.0; hosts compose complete application Dialog screens; distinguish example-local behavior from public foundation APIs.
-
-The table describes design patterns, not a claim that every pattern is implemented. Published v0.2.0 menus are flat lists; new [hierarchical menus](menus.en.md) are included in 0.4.0. Inputs/forms are available in 0.2.0, while hosts compose complete Dialog/business screens. [Current support audit](component-audit.en.md) · [Responsibility boundary](component-boundary.en.md).
+Go, Rust, and the five independent SDKs support tree and workspace selection and focus, menu navigation, and dialog input. Hierarchical menus first shipped in the Go and Rust packages in 0.3.0. Hosts supply menu content and data, assign global keys, and decide when to open and close popups. [Language support by component](languages.en.md) · [Menus](menus.en.md) · [Dialogs on small screens](modals.en.md) · [Host and library responsibilities](component-boundary.en.md)

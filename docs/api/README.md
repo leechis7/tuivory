@@ -2,21 +2,12 @@
 
 **한국어 (기본)** · [English](README.en.md)
 
-0.10.0 TVR-18: [Go/Rust 탭·트리 드래그 앤 드롭](../drag-drop.md)은 기본 끄기이며 앱 승인 후 불변 모델 적용, 영역 밖 캡처·취소·키보드 대안을 제공합니다. 0.10.0부터 제공합니다.
+Go·Rust의 공개 선언은 소스에서 생성합니다. 아래 언어별 안내에서 다른 SDK의 생성자·상태·이벤트와 실행 예제를 확인할 수 있습니다.
 
-**0.9.0 TVR-24 API 포함:** [선택적 문법 분석·새 편집 API](../syntax.md)는 0.9.0부터 제공합니다.
-
-**0.10.0:** Go UI를 `github.com/leechis7/tuivory/go` 하나로 구성합니다. 기존 하위 경로는 호환용으로 유지합니다. [단일 import·이름 대응](../ui-facade.md).
-
-이 명세는 0.12.6 소스를 따르며 **TVR-22~26 API를 포함합니다.** [제공 범위·전환 안내](../controls.md).
-
-기준 버전은 **0.12.6**입니다. Go 모듈은 `github.com/leechis7/tuivory/go`, Rust crate는 `tuivory`입니다. Rust 렌더러는 `ratatui`, 대화형 예제는 `playground` 기능을 켭니다.
-
-- [Go 공개 선언](go.md)
-- [Rust 공개 선언](rust.md)
-- [Deprecated·전환 안내](../api-lifecycle.md)
-
-[Go 스타일·팔레트 사용법](../go-package.md) · [Rust 패키지·기능 설정](../../rust/README.md)
+- [Go 공개 선언](go.md) · [스타일과 팔레트](../go-package.md)
+- [Rust 공개 선언](rust.md) · [crate 기능 설정](../../rust/README.md)
+- [Python·TypeScript/JavaScript·C·C++·Java 컴포넌트별 API](../languages.md)
+- [언어별 설치](../installation.md) · [Deprecated API와 전환 방법](../api-lifecycle.md)
 
 ## 명세 읽기
 
@@ -36,6 +27,8 @@
 | [Shadows](../popup-shadows.md) | 팝업 그림자·위치·입력 범위 |
 | [Drawing](../overlay-drawing.md) | 두 칸 문자·영역 그리기 |
 
+추가 API에는 [편집과 앱 승인](../grid-workspace.md), [다섯 독립 SDK의 그리드 입력](../language-grid.md), [탭·트리 드래그](../drag-drop.md), [문법 강조](../syntax.md), [단일 import와 호환 경로](../ui-facade.md)가 있습니다.
+
 ## 갱신 방법
 
 공개 선언과 원문 주석은 소스에서 생성합니다. 동작 설명은 한영으로 함께 수정합니다. Rust 추출에는 Rust 1.88.0의 JSON 형식 45를 사용하며 아래 RUSTC_BOOTSTRAP은 문서 추출에만 필요합니다. CARGO_TARGET_DIR을 별도로 설정했다면 JSON 경로도 맞추세요.
@@ -52,15 +45,3 @@ Go 별칭의 원 선언에 internal 패키지 이름이 보여도 앱에서는 �
 ```sh
 cargo doc --manifest-path rust/Cargo.toml --locked --all-features --no-deps --open
 ```
-
-0.8.0 TVR-26: [공통 UI API](../ui-facade.md) · [Go ui](go-ui.md) · [Go terminal](go-terminal.md). Rust ui::components는 기존 렌더러 API의 호환 경로이며 새 InputEvent/Session/바이트 span API는 Rust 명세에 포함합니다.
-
-[문법 분석·강조 API와 편집기 전환](../syntax.md): 0.9.2 TVR-24 후속입니다.
-
-[그리드 확장 API와 앱 승인](../grid-workspace.md): TVR-7 0.11.0 소스입니다. Go/Rust API 명세에 추가 공개 선언을 함께 제공합니다.
-
-TVR-7 0.11.1: [실제 그리드 커서·backend 연결](../grid-workspace.md). 0.11.1에서 실제 커서를 사용하려면 Go NewCursorScreen/NewGridView, Rust GridWidget::render_frame을 사용합니다.
-
-[Python·TypeScript/JavaScript·C·C++·Java 독립 지원](../languages.md): 미배포 독립 컴포넌트 구현 작업입니다. 구현과 런타임은 언어별로 독립적이며 기존 공개 0.11.1은 유지합니다.
-
-[미배포 독립 그리드 API](../language-grid.md): 다섯 패키지의 범위 선택, 포인터 캡처, 편집기 선택과 열 조작을 설명합니다.

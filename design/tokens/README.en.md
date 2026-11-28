@@ -2,7 +2,7 @@
 
 [한국어 (default)](README.md) · **English**
 
-[candidate.json](candidate.json) is reference data read by Go/Python/Node.js/Rust; [schema.json](schema.json) describes its JSON structure. The format identifier `tuivory.tokens.draft` marks a draft, not a product version. It guarantees neither DTCG compatibility nor public API stability.
+[candidate.json](candidate.json) holds the shared palette data; [schema.json](schema.json) describes its JSON structure. The format identifier `tuivory.tokens.draft` marks a draft, not a product version. It guarantees neither DTCG compatibility nor public API stability.
 
 ```json
 {
@@ -31,6 +31,8 @@ python3 tools/export_tokens.py
 python3 tools/export_tokens.py --check
 ```
 
-Shared JSON stays here; Go source does not. The exporter writes identical content to `go/internal/tokens/candidate.json` and `rust/src/data/candidate.json` for independent distribution and embedding. Do not edit that generated copy manually. `--check` compares CSV, shared JSON, and the Go/Rust copies. Go/Rust projects need no other repository directories; Python and JavaScript read the shared source directly.
+The exporter embeds copies in `go/internal/tokens/candidate.json` and `rust/src/data/candidate.json`. Edit the source CSV to change a palette.
 
-Distinguish raw role backgrounds from actual component surfaces. Bind plain text to its real surface and check foreground contrast there; preserve explicit field/selection/edit/custom backgrounds. [Surface rules](../surfaces.en.md).
+The shared JSON is the palette source. `tools/export_tokens.py --check` compares the CSV, shared JSON and embedded Go/Rust copies. `tools/export_language_data.py --check` verifies generated palette data in Python, TypeScript/JavaScript, C, C++ and Java. Installed packages read their bundled data.
+
+Distinguish raw role backgrounds from actual component surfaces. Bind plain text to its real surface and check foreground contrast there. Preserve explicit field, selection, edit and custom backgrounds. [Surface rules](../surfaces.en.md)

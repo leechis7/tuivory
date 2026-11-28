@@ -1,4 +1,12 @@
 {
+  "display_values": {"a": "A", "b": "B", "c": "", "d": "D"},
+  "one_cell_steps": [{"focus": "c", "mark": ">"}, {"focus": "d", "mark": "*"}],
+  "display_steps": [
+    {"focus": "a", "range_ab": false, "roles": ["grid.active", "body", "body", "edited"]},
+    {"focus": "a", "range_ab": true,  "roles": ["grid.active", "grid.range", "body", "edited"]},
+    {"focus": "b", "range_ab": true,  "roles": ["grid.range", "grid.active", "body", "edited"]},
+    {"focus": "d", "range_ab": true,  "roles": ["grid.range", "grid.range", "body", "grid.active"]}
+  ],
   "cases": [
     {
       "id": "plain",

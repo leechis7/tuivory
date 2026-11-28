@@ -2,7 +2,7 @@
 from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass, replace
-from .models import Tree,Tabs,Node,TabCell
+from .models import Tree,Tabs,Node,TabCell,_tab_title_row
 from .drawing import Rect,Canvas,Style,cells,clip
 
 class DropError(ValueError):
@@ -220,12 +220,13 @@ class DragState:
         if not self.enabled:
             if self.captured:self._reset('cancel')
             return None
+        on_title_row = p.y == _tab_title_row(p.height)
         if p.action=='down':
             self._reset('')
             if not 0<=p.x<p.width or not 0<=p.y<p.height:return None
             preview=deepcopy(model)
             if isinstance(model,Tabs):
-                if p.y:return None
+                if not on_title_row:return None
                 target=next((c for c in preview.layout(p.width)if c.start<=p.x<c.start+c.width and not c.disabled),None)
                 id=target.id if target else''
             elif isinstance(model,Tree):
@@ -245,10 +246,10 @@ class DragState:
         if self.phase=='dragging':
             raw=None;error='outside'
             if isinstance(model,Tabs):
-                if o.auto_scroll and p.action=='move':
+                if on_title_row and o.auto_scroll and p.action=='move':
                     if p.x<=0:self._first=max(0,self._first-1)
                     elif p.x>=p.width-1:self._first=min(max(0,len(model.items)-1),self._first+1)
-                target=next((c for c in self._tab_cells(model,p.width,self._first)if 0<=p.x<p.width and p.y==0 and c.start<=p.x<c.start+c.width),None)
+                target=next((c for c in self._tab_cells(model,p.width,self._first)if 0<=p.x<p.width and on_title_row and c.start<=p.x<c.start+c.width),None)
                 if target:raw=DropRequest(self.source_id,target.id,'after'if p.x-target.start>=target.width//2 else'before',self._revision)
             else:
                 rows=self._tree_rows(model,p.height)
@@ -290,21 +291,11 @@ class DragState:
             model._draw_rail(child,Rect(0,0,rect.width,rect.height),views,self._first,focused,ascii)
             target=next((c for c in views if c.id==self.target_id),None)
             marker_x=(target.start+(target.width-1 if self.position=='after'else 0))if target else max(0,min(rect.width-1,self._pointer.x))
-            marker_y=int(rect.height>=3);marker='|'if ascii else'│'
+            marker_y=_tab_title_row(rect.height);marker='|'if ascii else'│'
         else:
-            from .drawing import graphemes
-            rows=self._tree_rows(model,rect.height)
-            for y,n in enumerate(rows[self._scroll:self._scroll+rect.height]):
-                selected=model.selected==n.id
-                arrow=('v'if ascii else'▾')if n.id in self._expanded else('>'if ascii else'▸')
-                arrow=arrow if n.id in model.branches else' '
-                icon=n.ascii_icon if ascii else n.icon
-                text='  '*model.depth[n.id]+arrow+' '+((icon+' ')if icon else'')+n.name
-                if n.secondary:text+='  '+n.secondary
-                if n.count is not None:text+=f' ({n.count})'
-                gs=graphemes(text);skipped=0
-                while gs and skipped<model.horizontal:skipped+=cells(gs.pop(0))
-                child.write(0,y,('> 'if selected else'  ')+clip(''.join(gs),max(0,rect.width-2),True),'selection'if selected else'body',focused=focused and selected,width=rect.width)
+            rows = self._tree_rows(model, rect.height)
+            for y, node in enumerate(rows[self._scroll:self._scroll + rect.height]):
+                model._draw_row(child, 0, y, rect.width, node, node.id in self._expanded, focused, ascii)
             marker_x=0;marker_y=next((i-self._scroll for i,n in enumerate(rows)if n.id==self.target_id),max(0,min(rect.height-1,self._pointer.y)))
             marker={'before':'^'if ascii else'↑','after':'v'if ascii else'↓','inside':'+'if ascii else'↳'}.get(self.position,'!')
         if self.phase=='dragging'and 0<=marker_x<rect.width and 0<=marker_y<rect.height:

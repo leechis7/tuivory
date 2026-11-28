@@ -5,7 +5,7 @@ from pathlib import Path
 from check_languages import ROOT,quote,run
 from check_language_feedback import statements
 from build_language import build
-from ansi_cells import read_cells
+from ansi_cells import disabled_style, read_cells
 CASES=json.loads((ROOT/'design/document-cases.json').read_text())
 def validate_output(output):
     frames=0
@@ -19,7 +19,10 @@ def validate_output(output):
         else:
             assert parts[0]=='PALETTE';theme,colors,disabled=parts[1:];p=json.loads((ROOT/'design/tokens/candidate.json').read_text())['palettes'][theme+'-'+colors]
             assert frame[0,0][2]==p['button.focus']['background'],heading
-            assert frame[0,0][4]==(disabled=='1'),heading
+            if disabled == '1':
+                assert frame[0,0][1:6] == disabled_style(p, 'button.focus'),heading
+            else:
+                assert not frame[0,0][4],heading
             assert '\x1b[?25h'not in ansi,heading
     assert frames==len(CASES['layout'])+24,frames
 

@@ -336,7 +336,8 @@ class Grid:
         if not isinstance(info, GridCellInfo): raise ValueError('invalid grid cell info')
         info = deepcopy(info)
         state = record.cell_states.get(column.id, ControlState())
-        info.state = ControlState(**{k: bool(getattr(record.state, k) or getattr(state, k) or getattr(info.state, k)) for k in vars(ControlState())})
+        row_state = replace(record.state, edited=False)
+        info.state = ControlState(**{k: bool(getattr(row_state, k) or getattr(state, k) or getattr(info.state, k)) for k in vars(ControlState())})
         info.null = info.null or record.cells.get(column.id, '') is None
         return info
 
@@ -667,7 +668,7 @@ class Grid:
         for i in range(self.top,min(self._size(),self.top+height)):
             r=self._record(i); info=self._info(r,c)
             value=info.display if info.has_display else self._labels.null_text if info.null else r.cells.get(id,'') or ''
-            w=max(w,cells(value)+(2 if info.state.edited and self._options.show_cell_markers else 0))
+            w=max(w,cells(value)+(2 if info.state.edited else 0))
         return self.resize_column(id,min(4096,max(1,w+2*self._options.padding)))
 
     def pan_cell(self, id, offset):
@@ -701,7 +702,7 @@ class Grid:
                     if sampled>=100_000: break
                     sampled+=1; info=self._info(r,c)
                     value=info.display if info.has_display else self._labels.null_text if info.null else r.cells.get(c.id,'') or ''
-                    w=max(w,cells(value)+2*o.padding+(2 if info.state.edited and o.show_cell_markers else 0))
+                    w=max(w,cells(value)+2*o.padding+(2 if info.state.edited else 0))
                 c.width=max(co.min_width,min(co.max_width,w))
 
         left=[c for c in cols if c.pin=='left']; right=[c for c in cols if c.pin=='right']; normal=[c for c in cols if not c.pin]
@@ -767,7 +768,7 @@ class Grid:
         if i is None or span is None or not geo.top<=i<geo.top+geo.body_rows: return None
         c=next(c for c in self.columns if c.id==span.id)
         info=self._info(self._record(i),c)
-        extra=2 if info.state.edited and self._options.show_cell_markers else 0
+        extra=2 if info.state.edited else 0
         room=span.width-2*self._options.padding-extra
         y=geo.header_rows+(i-geo.top)*geo.stride
         if room<=0 or y>=height-geo.footer_rows: return None
@@ -812,6 +813,8 @@ class Grid:
         geo=self.geometry(rect.width,rect.height); o=self._options
         child=Canvas(rect.width,rect.height,canvas.palette,'surface' if o.use_surface else canvas.surface_role)
         current_column_id=self.column_id
+        mark_current = child.palette.style('grid.active').background == child.palette.style('grid.range').background
+        current_row_style = replace(child.palette.style('body'), bold=True)
         hit_rows={}; signature=self._column_signature()
         sep='|' if ascii or o.ascii else '│'; horizontal='-' if ascii or o.ascii else '─'
         cols={c.id:c for c in self.columns}; bounds=self._selection_bounds()
@@ -828,7 +831,7 @@ class Grid:
             draft=self._invoke(self._row_draft,r.id) if self._row_draft else GridRowDraft.NORMAL
             if geo.gutter:
                 number=str(i+1) if o.row_numbers else ''
-                marker={GridRowDraft.ADDED: '+', GridRowDraft.MODIFIED: '*', GridRowDraft.DELETED: '-' if ascii or o.ascii else '−'}.get(draft,'') if o.row_numbers else ''
+                marker={GridRowDraft.ADDED: '+', GridRowDraft.MODIFIED: '*', GridRowDraft.DELETED: '-' if ascii or o.ascii else '−'}.get(draft, '*' if r.state.edited else '') if o.row_numbers else ''
                 room=max(0,geo.gutter-1)
                 number=number[-room:] if marker and room else '' if marker else number
                 child.write(0,y,marker+number.rjust(room)+('' if marker else ' '),'disabled' if r.state.disabled else 'hint',width=geo.gutter)
@@ -838,14 +841,36 @@ class Grid:
                 j=next(j for j,col in enumerate(self.visible_columns()) if col.id==c.id)
                 in_range=bounds is not None and bounds[0]<=i<=bounds[2] and bounds[1]<=j<=bounds[3]
                 editing=self.edit is not None and (r.id,c.id)==(self.edit['row_id'],self.edit['column_id']) and self._work_valid(self.edit)
-                role='disabled' if state.disabled else 'error' if state.invalid else 'grid.active' if selected and o.highlight_cell else 'edited' if state.edited and o.preserve_edited else 'grid.range' if (o.highlight_row and i==self.row or in_range and self.selected) else 'surface' if o.striped and i%2 else 'body'
-                if editing: role='hint' if self.edit['pending'] else 'error' if self.edit['error'] else 'field'
-                pad=min(o.padding,span.width//2); marker='* ' if state.edited and (o.show_cell_markers or role=='grid.active') else ''
+                if editing:
+                    role = 'hint' if self.edit['pending'] else 'error' if self.edit['error'] else 'field'
+                elif state.disabled:
+                    role = 'disabled'
+                elif state.invalid:
+                    role = 'error'
+                elif selected and o.highlight_cell:
+                    role = 'grid.active'
+                elif state.edited and o.preserve_edited:
+                    role = 'edited'
+                elif in_range and self.selected:
+                    role = 'grid.range'
+                elif state.edited:
+                    role = 'edited'
+                elif o.highlight_row and i == self.row:
+                    role = 'grid.current-row'
+                else:
+                    role = 'surface' if o.striped and i % 2 else 'body'
+                marker='* ' if state.edited else ''
+                if role=='grid.active' and mark_current and (span.width > 1 or not state.edited):
+                    marker='>'+marker
+                pad=min(o.padding,max(0,(span.width-len(marker.rstrip()))//2))
                 room=max(0,span.width-2*pad-len(marker))
                 text=self._display(r,c,info,room,editing)
                 value=' '*pad+marker+text+' '*max(0,span.width-pad-len(marker)-cells(text))
-                child.write(span.x,y,value,role,width=span.width)
-                if draft == GridRowDraft.DELETED and self._dim_deletes and not editing and not state.edited and role in ('body','surface'):
+                if role=='grid.current-row':
+                    child.write_style(span.x,y,value,current_row_style,width=span.width)
+                else:
+                    child.write(span.x,y,value,role,width=span.width)
+                if draft == GridRowDraft.DELETED and self._dim_deletes and not editing and not state.edited and role in ('body','surface','grid.current-row'):
                     for cell in child.data[y][span.x:span.x+span.width]:
                         cell.style=replace(cell.style,dim=True)
                 if editing and not self.edit['pending'] and not self.edit['null']:
@@ -952,7 +977,7 @@ class Grid:
         if not hit or not hit[1] or not hit[2] or (hit[2].id,hit[1].id)!=(e['row_id'],e['column_id']):
             return Event('edit_blocked') if action!='move' else Event()
         _,span,row,_=hit;c=next(c for c in self.columns if c.id==span.id)
-        extra=2 if self._options.show_cell_markers and self._info(row,c).state.edited else 0
+        extra=2 if self._info(row,c).state.edited else 0
         pad=self._options.padding+extra;room=span.width-2*self._options.padding-extra
         if room<=0:return Event()
         buf=e['buffer'];_,_,_,start=self._editor_window(buf.value,buf.cursor,room)

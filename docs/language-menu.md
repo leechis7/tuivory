@@ -41,6 +41,8 @@ C는 `tui_menu_free`로 해제합니다. `tui_menu_title`의 문자열은 `tui_s
 
 [공유 메뉴 사례](../design/menu-cases.json), 잘못된 원본의 원자성, 좁은 행·메뉴바·위치, 12팔레트, C/C++ 메모리 검사·정적 외부 적용 앱·JAR·wheel/npm과 실제 PTY 출력을 검사합니다. [검증 기록](evidence/language-menu-results.json)은 로컬·CI·dev 병합·제품 게시를 구분합니다.
 
+C·C++·Java 캡처는 비활성 항목 색상이 바뀌기 전 화면입니다. Python·JavaScript의 메뉴바·팝업 화면에서 열린 메뉴 항목의 현재 색상을 확인할 수 있습니다. [비활성 상태 가이드](disabled-states.md)
+
 | 언어 | 메뉴바·팝업 | 문맥 메뉴 |
 | --- | --- | --- |
 | Python | ![Python 메뉴](images/language-python-menu.png) | ![Python 문맥 메뉴](images/language-python-context-menu.png) |

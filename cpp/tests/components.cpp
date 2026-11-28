@@ -43,6 +43,28 @@ int main() {
       for (const auto &line : c.lines())
         assert(cells(line) <= 20);
     }
+  {
+    Tree leaf({{"root", "Root"}, {"leaf", "x한B", "", "DETAIL", "", "", 0}});
+    Canvas canvas(24, 2, Palette("dark", "truecolor"), "editor");
+    const Rect area{0, 0, 24, 2};
+    for (bool ascii : {false, true}) {
+      leaf.draw(canvas, area, true, ascii);
+      assert(canvas.lines()[1].find(ascii ? "  . x한B (0)  DETAIL" : "  · x한B (0)  DETAIL") == 0);
+      assert(canvas.data[1][10].style.foreground == canvas.palette.text_on_surface("body","editor").foreground);
+      assert(canvas.data[1][14].style.foreground == canvas.palette.text_on_surface("hint","editor").foreground);
+    }
+    leaf.handle("pan_right", 2);
+    leaf.draw(canvas, area);
+    assert(canvas.lines()[1].find("   B (0)  DETAIL") == 0);
+    leaf.handle("pan_left", 2);
+    leaf.handle("down", 2);
+    leaf.draw(canvas, area);
+    auto selection = canvas.palette.style("selection", true);
+    for (const auto &cell : canvas.data[1]) {
+      assert(cell.style.background == selection.background);
+      assert(cell.style.underline);
+    }
+  }
   State s;
   s.disabled = true;
   assert(!s.editable());

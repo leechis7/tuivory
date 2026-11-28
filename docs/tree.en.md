@@ -2,7 +2,7 @@
 
 [한국어 (default)](tree.md) · **English**
 
-Public components for Go/tview and Rust/Ratatui share candidate colors, state, and interaction principles. Added as TVR-7's first implementation after the [support audit](component-audit.en.md). Existing `Styler.Tree` continues to style stock tview nodes; the new `TreeView` is a separate API.
+The Tree component is available in Go, Rust, Python, TypeScript/JavaScript, C, C++ and Java. Each SDK draws the hierarchy, tracks selection and emits navigation events. The host supplies nodes, labels and actions. Go also offers `Styler.Tree` for existing tview nodes. [Independent SDK entry points](languages.en.md)
 
 ## Data, state, and event specification
 
@@ -27,13 +27,13 @@ Public components for Go/tview and Rust/Ratatui share candidate colors, state, a
 
 The Rust widget renders only: map keys to `TreeAction` and inner-viewport coordinates to `Tree::click`, as in the example. Go TreeView maps tview events and calls `OnEvent`. Hosts decide Tab navigation and focus policy.
 
-Indentation is two cells. Disclosure uses `▸`/`▾`, or ASCII `>`/`v`; leaves use `·`/`.`. ASCII mode omits a host icon when its ASCII substitute is empty. Selection uses `>` and a selection surface; input focus adds an underline and border cue. Name/count use primary text, descriptions use hint style, and selected rows use a consistent readable selection style. Text is literal rather than markup; control characters become spaces.
+Indent children by two cells. Show a collapsed or expanded branch with `▸` or `▾`, and a leaf with `·`. ASCII uses `>`, `v` and `.` respectively. When an ASCII icon is supplied, it follows the marker. Draw the name and optional count first, including `(0)` for a supplied zero. Put the description after two spaces using the `hint` role on the row surface. The selected row keeps its leading `>`, selection background and text style across the full width, including the description. Keyboard focus adds an underline. The renderer treats labels as literal text and replaces controls with spaces.
 
-Long names/deep nesting clip and pan in terminal cells. Partially clipped wide/combining glyphs are not rendered as half characters. Narrow viewports retain vertical scrolling, including safe zero-sized rendering. Example icons work with ordinary fonts; actual terminal width differences still require separate evidence.
+Horizontal panning keeps the first two cells fixed. When either edge cuts a two-cell Hangul syllable or emoji, leave its visible part blank and preserve the column of the following glyph. Drag previews use the same layout and show the preview’s expansion arrow. The host model keeps its original selection and expanded branches. [Drag rules](language-drag.en.md)
 
 ## Go usage
 
-Use a replace directive pointing to the checkout's `go/`. Install with `go get github.com/leechis7/tuivory/go@v0.6.0`. The first `go/v0.0.1` tag does not contain these APIs.
+For a published version, use the module tag in the [installation guide](installation.en.md). To try changes from a local checkout, point a Go `replace` directive at its `go/` directory.
 
 ```go
 tree, err := tuivory.NewTree([]tuivory.TreeNode{
@@ -95,6 +95,6 @@ Both examples support F2 themes, F3 color profiles, F4 Unicode/ASCII, Tab focus 
 
 The SVG renders the actual Rust example into a 120×28 Ratatui TestBackend. It is not a remote terminal capture or a Go screenshot. Regenerate with `cargo run --manifest-path rust/Cargo.toml --features playground --example tree -- --lang en --colors truecolor --snapshot docs/images/tree-dark-en.svg`.
 
-Shared source `design/tree-navigation.json` defines expected state/events for an identical navigation sequence, including keys, unloaded expansion, horizontal scrolling, and clicks. `tools/export_tree_cases.py` generates module-local test copies; `--check` verifies equality. Both languages test the same expected results, plus twelve palettes, independent focus, literal text, cell widths, and data replacement. External imports and Korean/English PTY startup/exit/restoration are also checked. Remote terminals, remote CI, and actual LazyOra/LazyBeaver integration remain unverified. TVR-7 changes are included in v0.1.0.
+The SDK tests check shared navigation events and stable IDs. Renderer tests also cover the Unicode and ASCII leaf markers, a zero count before the hint, focus on the selected row, and a horizontal offset through a two-cell syllable. The native test buffers and independent SDK canvases exercise drawing under controlled palettes. [Shared navigation cases](../design/tree-navigation.json) · [Current and historical Tree captures](languages.en.md#tree-references)
 
 0.10.0 TVR-18: [opt-in Go/Rust tab/tree drag and drop](drag-drop.en.md), immutable host-approved movement requests, captured outside input, cancellation and keyboard alternatives. Available starting with 0.10.0.

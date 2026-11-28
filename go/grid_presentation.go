@@ -149,7 +149,7 @@ func (g *Grid) window(width, height int) gridWindow {
 					s = g.label("null", "NULL")
 				}
 				w = max(w, gridTextWidth(s)+func() int {
-					if o.ShowCellMarkers {
+					if o.ShowCellMarkers || g.cellState(r, info).Edited {
 						return 2
 					}
 					return 0
@@ -163,39 +163,24 @@ func (g *Grid) window(width, height int) gridWindow {
 	return result
 }
 func (g *Grid) Geometry(width, height int) GridGeometry { return g.window(width, height).geometry }
-func (g *Grid) cellText(row GridRecord, column GridColumn, width int, selected bool) string {
+func (g *Grid) cellText(row GridRecord, column GridColumn, width int, selected bool, role string, reserveCurrent bool) string {
 	o := g.options
 	co := g.columnOptions[column.ID]
 	info := g.info(row, column)
 	state := g.cellState(row, info)
-	if g.rangeMode && selected && o.ShowCellMarkers {
-		state.Selected = true
-	}
+	markCurrent := reserveCurrent && role == "grid.active"
 	raw := row.Cells[column.ID]
 	if info.HasDisplay {
 		raw = info.Display
 	} else if info.Null {
 		raw = g.label("null", "NULL")
 	}
-	prefix := ""
-	if selected && !o.HideSelectionMarker {
-		prefix = "> "
-	}
-	if o.ShowCellMarkers {
-		prefix += state.Visual().Markers
-		if prefix != "" {
-			prefix += " "
-		}
-	}
-	if state.Edited && !o.ShowCellMarkers {
-		prefix += "* "
-	}
 	if e := g.work.edit; e != nil && e.RowID == row.ID && e.ColumnID == column.ID {
 		extra := 0
 		if state.Edited {
 			extra = 2
 		}
-		prefix = ""
+		prefix := ""
 		if extra > 0 {
 			prefix = "* "
 		}
@@ -208,8 +193,30 @@ func (g *Grid) cellText(row GridRecord, column GridColumn, width int, selected b
 		text := gridAlign(gridFit(prefix+raw, content, 0, "clip"), content, "left")
 		return gridFit(strings.Repeat(" ", min(o.Padding, width))+text, width, 0, "clip")
 	}
-	content := max(0, width-2*o.Padding)
-	text := gridFit(prefix+raw, content, g.cellPan[column.ID], co.Overflow)
+	// Keep state cues visible while the value is scrolled or clipped.
+	prefix := ""
+	if markCurrent && (!state.Edited || width > 1) {
+		prefix = ">"
+	}
+	if state.Edited {
+		prefix += "*"
+	}
+	if selected && !reserveCurrent && !o.HideSelectionMarker {
+		prefix += ">"
+	}
+	if o.ShowCellMarkers {
+		state.Edited = false // Already reserved before optional state markers.
+		state.Selected = !reserveCurrent && (state.Selected || g.rangeMode && selected)
+		prefix += state.Visual().Markers
+	}
+	if prefix != "" && !(markCurrent && prefix == ">") {
+		prefix += " "
+	}
+	pad := min(o.Padding, max(0, width-len(strings.TrimRight(prefix, " ")))/2)
+	content := max(0, width-2*pad)
+	prefix = gridFit(prefix, content, 0, "clip")
+	room := max(0, content-gridTextWidth(prefix))
+	text := gridFit(raw, room, g.cellPan[column.ID], co.Overflow)
 	align := co.Align
 	if align == "numeric" {
 		align = "left"
@@ -217,7 +224,7 @@ func (g *Grid) cellText(row GridRecord, column GridColumn, width int, selected b
 			align = "right"
 		}
 	}
-	return gridFit(strings.Repeat(" ", min(o.Padding, width))+gridAlign(text, content, align)+strings.Repeat(" ", min(o.Padding, width)), width, 0, "clip")
+	return gridFit(strings.Repeat(" ", pad)+prefix+gridAlign(text, room, align), width, 0, "clip")
 }
 func (g *Grid) selected(row, col int, r GridRecord, c GridColumn) bool {
 	if g.rangeMode && !g.WholeRow {
@@ -336,6 +343,10 @@ func (g *Grid) decorations(line *ComponentLine, geo GridGeometry, width int, hea
 	}
 }
 func (g *Grid) Layout(width, height int) []ComponentLine {
+	return g.layout(width, height, false)
+}
+
+func (g *Grid) layout(width, height int, markCurrent bool) []ComponentLine {
 	g.reconcile()
 	width = min(65535, max(0, width))
 	height = min(4096, max(0, height))
@@ -416,7 +427,8 @@ func (g *Grid) Layout(width, height int) []ComponentLine {
 					role = "grid.dim:" + role
 				}
 			}
-			line.Spans = append(line.Spans, ComponentSpan{Start: s.Start, Width: s.Width, Text: g.cellText(row, col, s.Width, selected), Role: role})
+			text := g.cellText(row, col, s.Width, selected, role, markCurrent && o.HighlightCell)
+			line.Spans = append(line.Spans, ComponentSpan{Start: s.Start, Width: s.Width, Text: text, Role: role})
 		}
 		g.decorations(&line, geo, width, false, row, index, draft)
 		out = append(out, line)

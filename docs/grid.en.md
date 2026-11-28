@@ -10,7 +10,11 @@ Grid headers use the `grid.header` role across the whole row, including dividers
 
 With cell highlighting enabled, the current data cell uses `grid.active` without a focus underline. The 8-color mode uses the header color, blue in dark/light and silver in monochrome. Higher color modes use a separate shade. In dark and light 8-color profiles, selected ranges use teal so the blue current cell stands out. An edited current cell keeps its asterisk. Other edited cells retain their edited background.
 
-[Dark example](images/grid-range-dark-8-en.png) · [Light example](images/grid-range-light-8-en.png)
+When the active and range backgrounds match, the current cell gains a `>` prefix. This keeps the position visible even on an empty monochrome 8-color cell. In a one-column-wide edited cell, `*` takes priority. Other cells on the current row receive the range background only inside the selection. Row edits are marked in the gutter, and cell edits keep their own `*` even in the simple preset. Copy returns the original text.
+
+Go’s `NewGridView` and Rust’s `GridWidget` resolve the cue against the palette at draw time. Custom renderers that consume only `Grid.Layout` or `Grid::layout` can compare the `grid.active` and `grid.range` backgrounds to apply the same rule.
+
+[Dark example](images/grid-range-dark-8-en.png) · [Light example](images/grid-range-light-8-en.png) · [Current cell and range in monochrome 8-color](images/grid-range-blackwhite-8-en.png)
 
 The app supplies `GridRowDraft` by stable row ID. Normal rows keep their existing display; added `+`, modified `*`, and deleted `−` (ASCII `-`) appear in the row-number gutter. At very narrow widths, the marker takes precedence over digits. Enable row numbers and, in Go/Rust, leave row markers visible. Optional deletion dimming preserves current-cell, selection, edit and error styling. Data and copied values are unchanged. Clearing the app's drafts or removing the lookup removes the display.
 

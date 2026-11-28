@@ -35,6 +35,25 @@ public final class ComponentsTest {
         check(!c.ansi().contains("\033[?12"));
         for (String line : c.lines()) check(cells(line) <= 20);
       }
+    var leaf = new Node("leaf", "x한B");
+    leaf.secondary = "DETAIL";
+    leaf.count = 0L;
+    var detail = new Tree(List.of(new Node("root", "Root"), leaf));
+    var canvas = new Canvas(24, 2, new Palette("dark", "truecolor"), "editor");
+    var area = new Rect(0, 0, 24, 2);
+    for (boolean ascii : List.of(false, true)) {
+      detail.draw(canvas, area, true, ascii);
+      check(canvas.lines().get(1).stripTrailing().equals((ascii ? "  ." : "  ·") + " x한B (0)  DETAIL"));
+      check(canvas.data[1][10].style.equals(canvas.palette.textOnSurface("body", "editor", false)));
+      check(canvas.data[1][14].style.equals(canvas.palette.textOnSurface("hint", "editor", false)));
+    }
+    detail.handle("pan_right", 2);
+    detail.draw(canvas, area, true, false);
+    check(canvas.lines().get(1).stripTrailing().equals("   B (0)  DETAIL"));
+    detail.handle("pan_left", 2);
+    detail.handle("down", 2);
+    detail.draw(canvas, area, true, false);
+    for (var cell : canvas.data[1]) check(cell.style.equals(canvas.palette.style("selection", true)));
     var state = new State();
     state.disabled = true;
     check(!state.editable());

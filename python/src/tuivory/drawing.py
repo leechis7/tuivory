@@ -102,8 +102,11 @@ class Palette:
         if role not in self.roles:
             raise ValueError(f"unknown role: {role}")
         token = self.roles[role]
+        disabled = role == "disabled"
         return Style(token["foreground"], token["background"],
-                     token["fontWeight"] == "bold", role == "disabled", focused)
+                     token["fontWeight"] == "bold" and not disabled,
+                     disabled and token["foreground"] == self.roles["body"]["foreground"],
+                     focused and not disabled)
 
 
     def text_on_surface(self, role: str, surface: str = 'surface', *, focused=False) -> Style:
@@ -113,7 +116,8 @@ class Palette:
         if current<(2 if role=='disabled'else 4.5) and color_contrast(base.foreground,base.background)>current:
             foreground=base.foreground
         disabled=role=='disabled'
-        return Style(foreground,base.background,False if disabled else text.bold,text.dim or disabled,focused and not disabled)
+        dim = disabled and foreground in (self.roles["body"]["foreground"], base.foreground)
+        return Style(foreground, base.background, text.bold, dim, focused and not disabled)
 
     def control_on_surface(self,state,surface: str='surface',*,focused=False) -> Style:
         role=state.role;focus=focused and state.focusable

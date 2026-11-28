@@ -2,7 +2,7 @@
 
 **한국어 (기본)** · [English](tree.en.md)
 
-Go/tview와 Rust/Ratatui에서 같은 후보 팔레트·상태·조작 원칙을 따르는 공개 컴포넌트입니다. [지원 범위 점검](component-audit.md) 뒤 TVR-7의 첫 구현 단계로 추가했습니다. 기존 `Styler.Tree`는 계속 stock tview 노드에 스타일만 적용하며 새 `TreeView`와 별도 API입니다.
+Go·Rust·Python·TypeScript/JavaScript·C·C++·Java에서 Tree를 제공합니다. 각 SDK는 계층을 그리고 선택과 탐색 이벤트를 관리합니다. 앱은 노드 데이터와 표시 문구, 실행할 동작을 연결합니다. Go는 기존 tview 노드용 `Styler.Tree`도 제공합니다. [독립 SDK 진입점](languages.md)
 
 ## 데이터·상태·이벤트 명세
 
@@ -27,13 +27,13 @@ Go/tview와 Rust/Ratatui에서 같은 후보 팔레트·상태·조작 원칙을
 
 Rust 위젯은 렌더링만 담당합니다. 예제처럼 키를 `TreeAction`, 내부 뷰포트 좌표를 `Tree::click`에 전달합니다. Go TreeView는 tview 이벤트를 변환하며 `OnEvent`로 앱에 전달합니다. Tab 영역 이동·포커스 정책은 호스트가 결정합니다.
 
-들여쓰기 2셀, 펼침/접힘 `▸`/`▾`와 ASCII `>`/`v`, 리프 `·`/`.`를 사용합니다. 앱 아이콘의 ASCII 대체가 없으면 ASCII 모드에서는 아이콘을 생략합니다. 선택은 `>`와 선택 면으로, 포커스는 선택 행 밑줄과 테두리로 구분합니다. 이름·개수는 주 텍스트, 보조 설명은 hint 역할이며 선택 행에서는 전체를 읽을 수 있는 선택 스타일로 표시합니다. 텍스트는 마크업으로 해석하지 않고 제어 문자를 공백으로 표시합니다.
+자식은 두 셀 들여씁니다. 접힌 가지는 `▸`, 펼친 가지는 `▾`, 말단 노드는 `·`로 표시하며 ASCII에서는 각각 `>`·`v`·`.`를 사용합니다. ASCII 아이콘이 있으면 표식 뒤에 둡니다. 이름과 선택적 개수를 먼저 그리고, 개수 0도 `(0)`으로 표시합니다. 두 칸 뒤의 보조 설명에는 행 바탕 위에 `hint` 역할을 적용합니다. 선택 행은 맨 앞에 `>`를 두고 보조 설명과 빈칸까지 행 전체에 선택 스타일을 쓰며, 키보드 포커스가 있으면 밑줄을 더합니다. 표시 문자열은 글자 그대로 그리고 제어 문자는 공백으로 바꿉니다.
 
-긴 이름·깊은 계층은 셀 단위로 잘라 가로 이동합니다. 한글/결합 문자 중간에서 잘린 글자는 반쪽으로 그리지 않습니다. 좁은 뷰포트에서 세로 스크롤을 유지하고 0 크기 영역도 처리합니다. 일반 폰트용 아이콘만 예제에서 쓰며 글리프 폭의 실제 단말 차이는 별도 검증 대상입니다.
+가로 이동해도 맨 앞 두 셀은 고정합니다. 양쪽 경계에서 한글·이모지 같은 두 칸 글자가 잘리면 걸친 자리는 비워 다음 글자의 열을 보존합니다. 드래그 미리보기도 같은 순서와 스타일로 그리며 펼침 화살표는 미리보기 상태를 따릅니다. 원본 모델에는 기존 선택과 펼침 상태가 유지됩니다. [드래그 규칙](language-drag.md)
 
 ## Go 사용
 
-현재 체크아웃의 `go/`를 replace로 연결합니다. `go get github.com/leechis7/tuivory/go@v0.6.0`으로 설치합니다. 첫 태그 `go/v0.0.1`에는 새 API가 없습니다.
+배포판을 설치할 때는 [설치 안내](installation.md)의 Go 모듈 태그를 사용합니다. 로컬 소스의 변경을 적용하려면 Go 모듈의 `replace`에서 해당 체크아웃의 `go/`를 지정합니다.
 
 ```go
 tree, err := tuivory.NewTree([]tuivory.TreeNode{
@@ -95,6 +95,6 @@ python3 tools/check_rust_module.py --ratatui
 
 이미지는 실제 Rust 예제를 Ratatui TestBackend 120×28에 그린 참조 SVG이며 원격 단말 캡처가 아닙니다. `cargo run --manifest-path rust/Cargo.toml --features playground --example tree -- --lang ko --colors truecolor --snapshot docs/images/tree-dark.svg`로 재생성합니다. Go 화면 캡처로 해석하지 않습니다.
 
-공통 원본 `design/tree-navigation.json`은 키보드·미로딩 펼침·가로 스크롤·클릭을 포함한 동일 탐색 시퀀스의 기대 상태·이벤트입니다. `tools/export_tree_cases.py`로 각 모듈의 테스트 사본을 생성하고 `--check`로 일치 여부를 검사합니다. 양쪽 테스트는 같은 기대 결과를 검증하며 12팔레트·포커스 분리·리터럴 텍스트·셀 폭·데이터 교체도 확인합니다. 외부 프로젝트 import·한영 PTY 시작/종료/복원도 검사합니다. 실제 원격 단말, 원격 CI, LazyOra/LazyBeaver 적용은 미검증입니다. TVR-7 변경은 v0.1.0에 포함합니다.
+SDK 테스트는 공통 탐색 이벤트와 안정 ID를 확인합니다. 렌더러에서는 Unicode·ASCII 말단 표식, 보조 설명 앞의 개수 0, 선택 행 포커스와 두 칸 글자 중간의 가로 스크롤을 검사합니다. 프레임워크 테스트 버퍼와 독립 SDK의 캔버스에서 지정 팔레트의 출력을 확인합니다. [공통 탐색 사례](../design/tree-navigation.json) · [언어별 Tree 참조 화면과 캡처 시점](languages.md#tree-참조-화면)
 
 0.10.0 TVR-18: [Go/Rust 탭·트리 드래그 앤 드롭](drag-drop.md)은 기본 끄기이며 앱 승인 후 불변 모델 적용, 영역 밖 캡처·취소·키보드 대안을 제공합니다. 0.10.0부터 제공합니다.

@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 from copy import deepcopy
-from .drawing import Canvas, Rect, cells, clip, graphemes, fold
+from .drawing import Canvas, Rect, cells, clean, clip, graphemes, fold
 
 
 @dataclass(frozen=True)
@@ -174,25 +174,37 @@ class Tree:
     def draw(self, canvas: Canvas, rect: Rect, *, focused: bool = True, ascii: bool = False) -> None:
         canvas.fill(rect)
         rows = self._reconcile(rect.height)
-        for y, n in enumerate(rows[self.scroll:self.scroll + rect.height]):
-            selected = self.selected == n.id
-            prefix = "> " if selected else "  "
-            arrow = ("v" if ascii else "▾") if n.id in self.expanded else (">" if ascii else "▸")
-            arrow = arrow if n.id in self.branches else " "
-            icon = n.ascii_icon if ascii else n.icon
-            text = "  " * self.depth[n.id] + arrow + " " + ((icon + " ") if icon else "") + n.name
-            if n.secondary:
-                text += "  " + n.secondary
-            if n.count is not None:
-                text += f" ({n.count})"
-            # Pan by cells, never slice a multibyte code point or half a grapheme.
-            skipped = 0
-            parts = graphemes(text)
-            while parts and skipped < self.horizontal:
-                skipped += cells(parts.pop(0))
-            role = "selection" if selected else "body"
-            canvas.write(rect.x, rect.y + y, prefix + clip("".join(parts), max(0, rect.width - 2), True),
-                         role, focused=focused and selected, width=rect.width)
+        for y, node in enumerate(rows[self.scroll:self.scroll + rect.height]):
+            self._draw_row(canvas, rect.x, rect.y + y, rect.width, node,
+                           node.id in self.expanded, focused, ascii)
+
+    def _draw_row(self, canvas: Canvas, x: int, y: int, width: int, node: Node,
+                  expanded: bool, focused: bool, ascii: bool) -> None:
+        selected = self.selected == node.id
+        main_role = "selection" if selected else "body"
+        if selected:
+            canvas.write(x, y, ">".ljust(width), main_role, focused=focused, width=width)
+        arrow = "." if ascii else "·"
+        if node.id in self.branches:
+            arrow = ("v" if ascii else "▾") if expanded else (">" if ascii else "▸")
+        icon = node.ascii_icon if ascii else node.icon
+        primary = "  " * self.depth[node.id] + arrow + " " + (icon + " " if icon else "") + node.name
+        if node.count is not None:
+            primary += f" ({node.count})"
+        column = 2 - self.horizontal
+        for text, role in ((primary, main_role), ("  " + node.secondary, "selection" if selected else "hint")):
+            if column >= width:
+                break
+            if column < 2:
+                glyphs = graphemes(clean(text))
+                start = 0
+                while start < len(glyphs) and column < 2:
+                    column += cells(glyphs[start])
+                    start += 1
+                text = "".join(glyphs[start:])
+            if text and column < width:
+                canvas.write(x + column, y, text, role, focused=selected and focused, width=width - column)
+                column += cells(text)
 
     def request_drop(self,source_id,target_id,position,options=None,allow=None):
         from .drag import request_drop
@@ -225,6 +237,10 @@ class TabCell:
     active: bool
     focused: bool
     disabled: bool
+
+
+def _tab_title_row(height: int) -> int:
+    return int(height >= 3)
 
 
 class Tabs:
@@ -308,7 +324,7 @@ class Tabs:
         canvas.fill(rect)
         if rect.height <= 0: return
         edge, dash, tl, tr, bl, br = ('|', '-', '+', '+', '+', '+') if ascii else ('│', '─', '┌', '┐', '┘', '└')
-        y = rect.y + (rect.height >= 3)
+        y = rect.y + _tab_title_row(rect.height)
         border = canvas.palette.text_on_surface('hint', canvas.surface_role)
         if rect.height >= 2:
             canvas.write_style(rect.x,y+1,dash*rect.width,border,width=rect.width)

@@ -1,0 +1,15 @@
+Static layout example
+
++ Connection ----------------------------------+
+|                                              |
+|  Name     [ Example connection        ]      |
+|                                              |
+|  Theme    [ Dark                    v ]      |
+|                                              |
+|  [ Save ]   [ Cancel ]                       |
+|                                              |
++----------------------------------------------+
+
+>  Selected item
+!  Error message with recovery instructions
+The example uses a border to show the dialog boundary.

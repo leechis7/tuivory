@@ -30,6 +30,8 @@ keyboard_drop의 previous/next는 이웃 탭·형제 노드로 이동한다. 트
 
 ## 포인터와 그리기
 
+탭 전체 영역의 왼쪽 위를 (0, 0)으로 하여 포인터 좌표와 실제 높이를 전달합니다. 한두 줄 탭의 제목은 0행, 세 줄 이상일 때 제목은 1행이며 해당 행에서 드래그를 시작합니다. 놓을 위치와 미리보기 표식도 같은 제목 행을 사용합니다. 트리 미리보기에서는 일반 행과 같은 방식으로 말단 표식·개수·보조 설명을 그립니다.
+
 DragState는 기본 비활성이다. 명시적으로 활성화하고 pointer에 컴포넌트 내부 좌표와 down/move/up/cancel, 현재 너비·높이를 전달한다. 임계값 0은 기본 2셀이다. 가로·세로 이동 중 큰 값이 임계값 이상일 때 시작한다. 작은 클릭 후 up은 요청을 반환하지 않으며 result가 비어 있으므로 앱이 일반 클릭을 한 번 처리한다. dragging 후 up은 drop 또는 reject이며 일반 클릭을 추가하지 않는다.
 
 캡처 중 경계 밖 move/up도 같은 상태로 전달한다. 컴포넌트 숨김·캡처 상실·앱 포커스 변경 시 cancel한다. draw는 데이터·선택 상태·배치·팔레트·바탕·문자 표시 변경을 감지하면 stale로 취소한다. 포커스가 없는 draw는 cancel한다. 사용자 정의 렌더러는 preview_layout/previewLayout과 render_key/renderKey를 사용해 같은 무효화 원칙을 적용한다. C는 tui_drag_*_preview, tui_drag_render_key와 view를 사용한다.
@@ -48,9 +50,13 @@ Python의 선택적 POSIX Terminal(mouse_motion=True)은 버튼을 누른 이동
 
 공통 이동 사례 22개와 정확한 revision, 키보드·캡처·정책 재검사·이전 상태·미리보기 독립성을 검사한다. C/C++는 외부 SDK의 ASan/UBSan·정적 링크, Java는 외부 Java17 JAR에서 각 24개 실제 ANSI 프레임을 검사한다. 한영·테마·색상·문자 표시별 PTY와 설치한 패키지 검증 결과는 [검증 자료](evidence/)에서 로컬·CI·게시 상태를 구분한다.
 
+Python·JavaScript 캡처에는 수정된 다크·True Color 예제가 표시됩니다.
+
 ![Python 드래그 예제](images/language-python-drag.png)
 
 ![TypeScript/JavaScript 드래그 예제](images/language-javascript-drag.png)
+
+**아래 C·C++·Java는 트리 표현·탭 드래그·비활성 탭 색상 수정 전 캡처입니다.**
 
 ![C 드래그 예제](images/language-c-drag.png)
 

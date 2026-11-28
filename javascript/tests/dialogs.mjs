@@ -57,7 +57,7 @@ for (const theme of ["dark", "light", "blackwhite"])
         focus = dialog.focused;
       assert.equal(dialog.click(ox, oy).kind, "");
       assert.equal(dialog.focused, focus);
-      assert.equal(canvas.data[oy][ox].style.dim, true);
+      assert.deepEqual(canvas.data[oy][ox].style, canvas.palette.textOnSurface("disabled"));
       for (let width = 0; width < 12; width++) {
         const tiny = new ui.Canvas(width, 5, canvas.palette),
           layout = dialog.draw(tiny, ui.rect(0, 0, width, 5), true, ascii);

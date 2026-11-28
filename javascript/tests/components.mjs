@@ -69,6 +69,26 @@ test("all palettes, wide edges and terminal cursor commands", () => {
       assert.ok(!ansi.includes("\x1b[?12"));
     }
 });
+test("Tree preserves count, hint, leaf and pan coordinates", () => {
+  const tree = new ui.Tree([{id:"root", name:"Root"}, {id:"leaf", name:"x한B", secondary:"DETAIL", count:0}]);
+  const canvas = new ui.Canvas(24, 2, new ui.Palette("dark", "truecolor"), "editor");
+  const area = ui.rect(0, 0, 24, 2);
+  for (const [ascii, marker] of [[false,"·"], [true,"."]]) {
+    tree.draw(canvas, area, true, ascii);
+    assert.equal(canvas.lines()[1].trimEnd(), "  " + marker + " x한B (0)  DETAIL");
+    assert.deepEqual(canvas.data[1][10].style, canvas.palette.textOnSurface("body", "editor"));
+    assert.deepEqual(canvas.data[1][14].style, canvas.palette.textOnSurface("hint", "editor"));
+  }
+  tree.handle("pan_right", 2);
+  tree.draw(canvas, area);
+  assert.equal(canvas.lines()[1].trimEnd(), "   B (0)  DETAIL");
+  tree.handle("pan_left", 2);
+  tree.handle("down", 2);
+  tree.draw(canvas, area);
+  for (const cell of canvas.data[1])
+    assert.deepEqual(cell.style, canvas.palette.style("selection", true));
+});
+
 test("narrow view and literal controls", () => {
   for (let w = 0; w < 20; w++) {
     const c = new ui.Canvas(w, 4),

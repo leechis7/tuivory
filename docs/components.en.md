@@ -2,31 +2,25 @@
 
 [한국어 (default)](components.md) · **English**
 
-0.10.0 TVR-7: [responsive Go Modal](modals.en.md) wraps long buttons inside narrow terminals. Modal is an SDK adapter embedding its backend, an exception to raw alias identity. Included in 0.10.0.
-0.10.0 TVR-18: [opt-in Go/Rust tab/tree drag and drop](drag-drop.en.md), immutable host-approved movement requests, captured outside input, cancellation and keyboard alternatives. Available starting with 0.10.0.
+Pick a component below for its models, keyboard and mouse input, rendering, and examples. The independent SDKs share the same design and expose language-native entry points. [Support by language](languages.en.md) · [Installation](installation.en.md)
 
+| Component | Go and Rust | Python, TypeScript/JavaScript, C, C++, Java |
+| --- | --- | --- |
+| Tree | [Guide](tree.en.md) | [API and examples by language](languages.en.md#api-use) |
+| Tabs, panels, splits, paths and status bars | [Guide](workspace.en.md) | [API](language-workspace.en.md) |
+| Menu bars and context menus | [Guide](menus.en.md) | [API](language-menu.en.md) |
+| Focus scopes and restoration | [Guide](focus.en.md) | [API](language-focus.en.md) |
+| Forms and fields | [Guide](forms.en.md) | [API](language-forms.en.md) |
+| Lists and search pickers | [Guide](collections.en.md) | [API](language-collections.en.md) |
+| Grid editing, ranges and view state | [Guide](grid-workspace.en.md) | [API](language-grid.en.md) |
+| Notices, progress and data states | [Guide](feedback.en.md) | [API](language-feedback.en.md) |
+| Layout, density, badges and shortcut help | [Guide](layout.en.md) | [API](language-layout.en.md) |
+| Surfaces and containers | [Guide](controls.en.md) | [API](language-containers.en.md) |
+| Editors and viewers | [Guide](controls.en.md) | [API](language-documents.en.md) |
+| Syntax highlighting | [Guide](syntax.en.md) | [API](language-syntax.en.md) |
+| Popup cards, shadows and placement | [Guide](popup-shadows.en.md) | [API](language-popups.en.md) |
+| Tab and tree drag and drop | [Guide](drag-drop.en.md) | [API](language-drag.en.md) |
 
-**0.9.0 TVR-24:** [optional Oracle SQL/PLSQL analysis, common tokens and editor migration](syntax.en.md). Go uses one root import; Rust opts in with syntax-sql. Not available in public 0.8.0.
+Go and Rust also document [responsive dialogs](modals.en.md), [wide-glyph overlay drawing](overlay-drawing.en.md) and [SDK-only UI imports](ui-facade.en.md). The five other SDKs document their dialog and overlay geometry in the [popup API](language-popups.en.md).
 
-Choose a component for models, state, events, language usage and runnable examples.
-
-| Component | Scope |
-| --- | --- |
-| [Tree](tree.en.md) | Nodes, selection, expansion, scrolling |
-| [Menu](menus.en.md) | Menu bars and context menus |
-| [Workspace](workspace.en.md) | Tabs, panels, splits, breadcrumbs, status |
-| [Focus](focus.en.md) | States, focus, popups |
-| [Forms](forms.en.md) | Input, validation, submission |
-| [Collections](collections.en.md) | Lists and search pickers |
-| [Grid](grid.en.md) | Tables, editing, range selection |
-| [Feedback](feedback.en.md) | Notices, progress, data states |
-| [Layout](layout.en.md) | Layout, density, badges, shortcut help |
-| [Shadows](popup-shadows.en.md) | Popup shadows, placement, hit areas |
-| [Drawing](overlay-drawing.en.md) | Wide glyphs and region drawing |
-| [Surface, controls, editor and containers](controls.en.md) | 0.6.0 TVR-22–25, Go/Rust |
-
-[API reference](api/README.en.md) · [All examples](examples.en.md)
-
-0.7.0 TVR-26 adds SDK-only Go/Rust UI composition, shared input/byte-span conversion and terminal lifetime. [API mappings, examples and availability](ui-facade.en.md).
-
-[0.11.0 grid editing, columns, paste, find and view-state guide](grid-workspace.en.md).
+[API reference](api/README.en.md) · [Examples](examples.en.md)

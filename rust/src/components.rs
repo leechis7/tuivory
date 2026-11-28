@@ -5,6 +5,10 @@ pub use split_control::{SplitControl, SplitSide, split_glyph};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
+pub(crate) fn tab_title_row(height: usize) -> u16 {
+    u16::from(height >= 3)
+}
+
 pub fn clean(text: &str) -> String {
     text.chars()
         .map(|c| if c.is_control() { ' ' } else { c })

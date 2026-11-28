@@ -15,7 +15,7 @@ Tuivory provides optional highlighting analyzers, common tokens and rendering. H
 | Rust source | Classification specification only | Classification specification only |
 | Custom analyzer | SyntaxAnalyzer / SyntaxAnalyzerFunc | syntax::SyntaxAnalyzer implementation or function/closure |
 
-SDK implementation language differs from the highlighted source language. Both current SDKs analyze SQL; Python/JS/TS/C/C++ remain future SDK targets.
+The built-in SQL analyzer is available in all seven SDKs. Python, TypeScript/JavaScript, C, C++ and Java expose it through their own APIs. The SDK language and the source language being highlighted are separate choices. [SQL analysis in the five independent SDKs](language-syntax.en.md)
 
 ## Go: one Tuivory import
 

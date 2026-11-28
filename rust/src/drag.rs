@@ -1,7 +1,9 @@
 //! Request-only tab/tree movement. Hosts approve requests before applying an
 //! immutable replacement; gestures own only temporary scroll/expansion previews.
 use crate::{
-    components::{TabCell, TabItem, TabLayout, TabState, Tabs, cell_text, cells, clean},
+    components::{
+        TabCell, TabItem, TabLayout, TabState, Tabs, cell_text, cells, clean, tab_title_row,
+    },
     tree::{Tree, TreeNode, TreeRow, TreeState},
 };
 use std::collections::BTreeSet;
@@ -66,7 +68,7 @@ pub struct DragState {
     height: usize,
     first: usize,
     scroll: usize,
-    expanded: BTreeSet<String>,
+    pub(crate) expanded: BTreeSet<String>,
     request: Option<DropRequest>,
     render_key: String,
 }
@@ -347,9 +349,10 @@ impl Tabs {
         o: &DragOptions,
         allow: DropPolicy<'_>,
     ) -> Option<DropRequest> {
+        let on_title_row = p.y == i32::from(tab_title_row(p.height));
         if p.action == DragAction::Down {
             d.cancel();
-            if p.x < 0 || p.x as usize >= p.width || p.y != 0 || p.height == 0 {
+            if p.x < 0 || p.x as usize >= p.width || !on_title_row || p.height == 0 {
                 return None;
             }
             let layout = self.layout(s, p.width);
@@ -376,7 +379,7 @@ impl Tabs {
             return None;
         }
         if d.phase == "dragging" {
-            if o.auto_scroll && p.action == DragAction::Move {
+            if on_title_row && o.auto_scroll && p.action == DragAction::Move {
                 if p.x <= 0 {
                     d.first = d.first.saturating_sub(1)
                 } else if p.x as usize >= p.width.saturating_sub(1) {
@@ -385,7 +388,7 @@ impl Tabs {
             }
             let mut request = None;
             let mut error = Some("outside".into());
-            if p.x >= 0 && (p.x as usize) < p.width && p.y == 0 {
+            if p.x >= 0 && (p.x as usize) < p.width && on_title_row {
                 let layout = self.drag_layout(s, d, p.width);
                 for c in layout.cells {
                     if p.x as usize >= c.start && (p.x as usize) < c.start + c.width {

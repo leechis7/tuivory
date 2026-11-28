@@ -45,6 +45,8 @@ Choose `--demo form` in each unified example. The same bilingual UI, three theme
 
 ![JavaScript form](images/language-javascript-form-en.png)
 
+The C, C++ and Java screenshots below show the previous disabled checkbox color. The Python and JavaScript screenshots above show its current color. [Disabled state guide](disabled-states.en.md)
+
 ![C form](images/language-c-form-en.png)
 
 ![C++ form](images/language-cpp-form-en.png)

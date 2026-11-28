@@ -444,7 +444,9 @@ class Grid {
   GridCellInfo info(const GridRecord &r, const GridColumn &c) const {
     auto result = cell_info_ ? invoke(cell_info_, r, c) : GridCellInfo{};
     auto p = r.cell_states.find(c.id);
-    result.state = grid_detail::combine(result.state, r.state);
+    auto row_state = r.state;
+    row_state.edited = false;
+    result.state = grid_detail::combine(result.state, row_state);
     if (p != r.cell_states.end())
       result.state = grid_detail::combine(result.state, p->second);
     result.null = result.null || grid_detail::is_null(r, c.id);
@@ -1057,7 +1059,7 @@ public:
           w, cells(inf.has_display ? inf.display
                    : inf.null      ? labels_.null_text
                                    : grid_detail::raw(r, id)) +
-                 (inf.state.edited && options_.show_cell_markers ? 2 : 0));
+                 (inf.state.edited ? 2 : 0));
     }
     return resize_column(id, std::clamp(w + 2 * options_.padding, 1, 4096));
   }
@@ -1125,7 +1127,7 @@ public:
                                        : grid_detail::raw(r, c.id);
           w = std::max(
               w, cells(value) + 2 * options_.padding +
-                     (inf.state.edited && options_.show_cell_markers ? 2 : 0));
+                     (inf.state.edited ? 2 : 0));
         }
         c.width = std::clamp(w, co.min_width, co.max_width);
       }
@@ -1223,7 +1225,7 @@ public:
     auto c = std::find_if(columns.begin(), columns.end(),
                           [&](auto c) { return c.id == span->id; });
     auto inf = info(record(*i), *c);
-    int extra = inf.state.edited && options_.show_cell_markers ? 2 : 0,
+    int extra = inf.state.edited ? 2 : 0,
         room = span->width - 2 * options_.padding - extra,
         y = g.header_rows + int(*i - g.top) * g.stride;
     if (room <= 0 || y >= height - g.footer_rows)
@@ -1308,6 +1310,9 @@ public:
                     "grid.header", false, span.width);
       }
     }
+    auto current_row_style = child.palette.style("body");
+    current_row_style.bold = true;
+    const bool mark_current = child.palette.style("grid.active").background == child.palette.style("grid.range").background;
     for (int dy = 0; dy < g.body_rows; dy++) {
       auto i = g.top + dy;
       int y = g.header_rows + dy * g.stride;
@@ -1320,7 +1325,7 @@ public:
         std::string number = o.row_numbers ? std::to_string(i + 1) : "";
         const char *mark = !o.row_numbers ? "" : draft == GridRowDraft::added ? "+" :
                            draft == GridRowDraft::modified ? "*" :
-                           draft == GridRowDraft::deleted ? (ascii || o.ascii ? "-" : "−") : "";
+                           draft == GridRowDraft::deleted ? (ascii || o.ascii ? "-" : "−") : row_data.state.edited ? "*" : "";
         int room = std::max(0, g.gutter - 1);
         if (*mark && number.size() > static_cast<size_t>(room))
           number.erase(0, number.size() - room);
@@ -1346,19 +1351,19 @@ public:
             : state.invalid                     ? "error"
             : active && o.highlight_cell        ? "grid.active"
             : state.edited && o.preserve_edited ? "edited"
-            : ((o.highlight_row && i == row) || (in_range && selected))
-                ? "grid.range"
+            : in_range && selected ? "grid.range"
+            : state.edited ? "edited"
+            : o.highlight_row && i == row ? "grid.current-row"
             : o.striped && i % 2 ? "surface"
                                  : "body";
         if (editing)
           role = edit->pending          ? "hint"
                  : !edit->error.empty() ? "error"
                                         : "field";
-        int pad = std::min(o.padding, span.width / 2);
-        std::string marker =
-            state.edited && (o.show_cell_markers || role == "grid.active")
-                ? "* "
-                : "";
+        bool cue = role == "grid.active" && mark_current && (span.width > 1 || !state.edited);
+        std::string marker = cue ? ">" : "";
+        if (state.edited) marker += "* ";
+        int pad = std::min(o.padding, std::max(0, (span.width - int(cue) - int(state.edited)) / 2));
         int room = std::max(0, span.width - 2 * pad - int(marker.size()));
         std::string text;
         if (editing)
@@ -1393,9 +1398,12 @@ public:
         }
         auto value = std::string(pad, ' ') + marker + text;
         value += std::string(std::max(0, span.width - cells(value)), ' ');
-        child.write(span.x, y, value, role, false, span.width);
+        if (role == "grid.current-row")
+          child.write_style(span.x, y, value, current_row_style, span.width);
+        else
+          child.write(span.x, y, value, role, false, span.width);
         if (draft == GridRowDraft::deleted && dim_deletes_ && !editing && !state.edited &&
-            (role == "body" || role == "surface"))
+            (role == "body" || role == "surface" || role == "grid.current-row"))
           for (int x = span.x; x < span.x + span.width; ++x)
             child.data[y][x].style.dim = true;
         if (editing && edit && !edit->pending && !edit->null) {
@@ -1598,7 +1606,7 @@ private:
       return action == "move" ? GridEvent{} : GridEvent{"edit_blocked"};
     auto col = std::find_if(columns.begin(), columns.end(),
                             [&](auto &c) { return c.id == hit->span->id; });
-    int extra = options_.show_cell_markers && info(*hit->row, *col).state.edited
+    int extra = info(*hit->row, *col).state.edited
                     ? 2
                     : 0;
     int pad = options_.padding + extra,

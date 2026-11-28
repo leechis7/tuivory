@@ -1,13 +1,9 @@
 //! A stateful Ratatui tree renderer. The host routes keys/mouse into Tree actions.
 use super::Styles;
 use crate::tree::{Tree, TreeState};
-use ::ratatui::{
-    buffer::Buffer,
-    layout::Rect,
-    style::{Modifier, Style},
-    text::{Line, Span},
-    widgets::{Paragraph, StatefulWidget, Widget},
-};
+use ::ratatui::{buffer::Buffer, layout::Rect, style::Modifier, widgets::StatefulWidget};
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
 
 pub struct TreeWidget<'a> {
     tree: &'a Tree,
@@ -45,9 +41,8 @@ impl StatefulWidget for TreeWidget<'_> {
         let surface = self.styles.role("surface").expect("validated tree palette");
         let hint = self
             .styles
-            .role("hint")
-            .expect("validated tree palette")
-            .bg(surface.bg.unwrap());
+            .text_on_surface("hint", "surface")
+            .expect("validated tree palette");
         let selection = self
             .styles
             .role("selection")
@@ -74,6 +69,11 @@ impl StatefulWidget for TreeWidget<'_> {
             .as_ref()
             .filter(|d| d.phase == "dragging")
             .map(|d| (d.target_id.clone(), d.position, d.allowed));
+        let expanded = self
+            .drag
+            .as_ref()
+            .filter(|d| d.captured())
+            .map_or(&state.expanded, |d| &d.expanded);
         for (line, row) in rows
             .iter()
             .skip(scroll)
@@ -101,7 +101,7 @@ impl StatefulWidget for TreeWidget<'_> {
             );
             let node = &row.node;
             let arrow = if node.branch {
-                match (self.ascii, state.expanded.contains(&node.id)) {
+                match (self.ascii, expanded.contains(&node.id)) {
                     (true, true) => "v",
                     (true, false) => ">",
                     (false, true) => "▾",
@@ -126,23 +126,26 @@ impl StatefulWidget for TreeWidget<'_> {
             if let Some(count) = node.count {
                 primary.push_str(&format!(" ({count})"));
             }
-            let secondary = if selected { style } else { hint };
-            let text = Line::from(vec![
-                Span::styled(primary, style),
-                Span::styled(format!("  {}", clean(&node.secondary)), secondary),
-            ]);
-            Paragraph::new(text)
-                .style(Style::default())
-                .scroll((0, state.horizontal.min(u16::MAX as usize) as u16))
-                .render(
-                    Rect::new(
-                        area.x + area.width.min(2),
-                        y,
-                        area.width.saturating_sub(2),
-                        1,
-                    ),
-                    buf,
-                );
+            let detail = format!("  {}", clean(&node.secondary));
+            let width = usize::from(area.width.saturating_sub(2));
+            let mut column: usize = 0;
+            'spans: for (text, span_style) in [
+                (primary.as_str(), style),
+                (detail.as_str(), if selected { style } else { hint }),
+            ] {
+                for glyph in text.graphemes(true) {
+                    let size = glyph.width();
+                    if let Some(x) = column.checked_sub(state.horizontal) {
+                        if x >= width {
+                            break 'spans;
+                        }
+                        if size > 0 && size <= width - x {
+                            buf.set_stringn(area.x + 2 + x as u16, y, glyph, size, span_style);
+                        }
+                    }
+                    column += size;
+                }
+            }
             if let Some((target, position, allowed)) = &feedback {
                 if *target == node.id && area.width > 0 {
                     let marker = if !allowed {

@@ -23,7 +23,7 @@ C line objects use `tui_line_free`; strings returned by `tui_line_text` use `tui
 
 Tabs distinguish the active document (`active`) from the keyboard candidate (`focused`). `previous/next/first/last` skip disabled candidates; `activate` changes the active tab. `close` emits a request for the host to apply. Disabled/nonclosable tabs never emit close requests. Titles are grapheme-clipped, the current candidate remains visible in narrow layouts, and edge indicators support overflow navigation. Active backgrounds cover the full clickable tab width.
 
-Use one row in the default workspace; allocate three rows explicitly for the outlined style. All seven SDKs render the same tab outlines and active opening. The workspace guide explains [row heights and pointer hit testing](workspace.en.md#tabs). For ASCII use C’s `tui_tabs_draw_ascii(..., true)`; the other SDKs accept an ASCII option on the tab renderer.
+The default workspace uses one row of tabs. Allocate three rows for the outlined style. Use the full component width and height for drag input. The title occupies local row 0 in one- and two-row layouts and row 1 when the height is at least three. The top outline and bottom rail are decorative. Hosts using the x-only click API must check the title row before passing the column to the model. C uses `tui_tabs_draw_ascii` for ASCII outlines. [Tab layouts and hit testing](workspace.en.md#tabs) · [Drag routing](language-drag.en.md)
 
 Panels provide titles and Unicode/ASCII borders; focused panels use double borders. Splits preserve minimum sizes and `preferred`. If both minima and the divider cannot fit, the first pane collapses and the second receives the allocation. `resize(total, position)` applies the same constraints to pointer coordinates and keyboard increments. Hosts choose panes and global input routing.
 
@@ -47,9 +47,13 @@ python tools/check_language_examples.py --demo workspace --matrix
 
 ## English references
 
+Python and JavaScript use the updated renderer in these dark, True Color workspace captures.
+
 ![Python workspace](images/language-python-workspace-en.png)
 
 ![JavaScript workspace](images/language-javascript-workspace-en.png)
+
+**Earlier C, C++ and Java workspace captures, before the Tree styling and disabled tab color updates.**
 
 ![C workspace](images/language-c-workspace-en.png)
 

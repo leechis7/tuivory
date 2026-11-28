@@ -19,7 +19,9 @@ Use the existing single public import/include alongside the collections, documen
 
 Grid headers use the `grid.header` role across the whole row, including dividers and unused space. The header uses slate blue in the dark theme, pale blue in the light theme, and inverse video in monochrome. The dark and light themes use blue in 8 colors and teal in 16 colors. Body rows keep their own selection and edit styles.
 
-The current data cell uses `grid.active` without a focus underline. The 8-color mode uses the header color, blue in dark/light and silver in monochrome. Higher color modes use a separate shade. In dark and light 8-color profiles, selected ranges use teal so the blue current cell stands out. An edited current cell keeps its asterisk. Other edited cells retain their edited background.
+With cell highlighting enabled, the current data cell uses `grid.active` without a focus underline. The 8-color mode uses the header color, blue in dark/light and silver in monochrome. Higher color modes use a separate shade. In dark and light 8-color profiles, selected ranges use teal so the blue current cell stands out. An edited current cell keeps its asterisk. Other edited cells retain their edited background.
+
+When the active and range backgrounds match, the current cell gains a `>` prefix. This keeps the position visible even on an empty monochrome 8-color cell. In a one-column-wide edited cell, `*` takes priority. Other cells on the current row receive the range background only inside the selection. Row edits are marked in the gutter, and cell edits keep their own `*` even in the simple preset. Copy returns the original text.
 
 The app supplies `GridRowDraft` by stable row ID. Normal rows keep their existing display; added `+`, modified `*`, and deleted `−` (ASCII `-`) appear in the row-number gutter. At very narrow widths, the marker takes precedence over digits. Enable row numbers and, in Go/Rust, leave row markers visible. Optional deletion dimming preserves current-cell, selection, edit and error styling. Data and copied values are unchanged. Clearing the app's drafts or removing the lookup removes the display.
 
@@ -29,7 +31,7 @@ Use `set_row_draft` in Python/C++, `setRowDraft` in TypeScript/JavaScript and Ja
 
 Column IDs and row IDs must each be nonempty and unique. Memory sources copy their inputs: changing an original list or map does not alter grid data. Virtual sources provide a count, an indexed row and reverse ID lookup. The grid reads the needed rows and checks that returned IDs and reverse indices agree. Valid current cells and range selections survive source replacement by stable ID.
 
-Python uses strings or None; TS/JS and Java use strings or null; C++ uses optional<string>; C uses text plus is_null. This distinguishes NULL from an empty string. GridCellInfo supplies display text, numeric alignment and NULL presentation without changing raw data or approval payloads. Row, cell and provider states combine: an empty cell state cannot clear a disabled or read-only row. Disabled rows reject navigation, clicks and editing; read-only rows still allow selection, copying and details.
+Python uses strings or None; TS/JS and Java use strings or null; C++ uses optional<string>; C uses text plus is_null. This distinguishes NULL from an empty string. GridCellInfo supplies display text, numeric alignment and NULL presentation without changing raw data or approval payloads. Cells inherit the row’s disabled and read-only state, including when the display callback returns an empty state. Row and cell `edited` flags are independent. Disabled rows reject navigation, clicks and editing; read-only rows still allow selection, copying and details.
 
 Source, display and preparation callbacks are synchronous and may run repeatedly. Return consistent data and do not mutate or free the grid inside a callback. Reentrant mutation raises an exception or returns TUI_INVALID. C callback contexts remain host-owned until replacement/free. C++ retains a shared_ptr<const GridSource>. Returned rows, display information and prepared values are copied before subsequent callbacks. Notify the grid through set_rows/set_source equivalents when source order or count changes.
 
@@ -83,7 +85,7 @@ request with sort/filter/search/next/previous returns a revision. apply_source/a
 
 ## Layout, state and ownership
 
-The simple/data presets support compact/normal/comfortable density. Configure row numbers, separators, stripes, headers/status rows, cell/row highlighting, edited markers and input-path restrictions. Disabled cells retain Dim across all themes/color depths and block their actions.
+The simple/data presets support compact/normal/comfortable density. Configure row numbers, separators, stripes, headers/status rows, cell/row highlighting, edited markers and input-path restrictions. Disabled cells block their actions. On the default surface they use `Dim` at 8 colors and a gray foreground at 16 colors or higher. [Disabled styling on other surfaces](disabled-states.en.md)
 
 Columns support pinning, hiding, ordering, min/max widths, alignment, automatic fitting, expansion weights and ellipsis/clipping/horizontal scrolling. Automatic fitting samples at most 256 visible rows and 100,000 cells without modifying configured widths or pending edits. Explicit auto_fit_column/autoFitColumn and resize_column/resizeColumn are also available. geometry returns actual column allocations used for painting and hit testing.
 
@@ -110,6 +112,8 @@ The [local Grid pointer results](evidence/language-grid-pointer-results.json) re
 ![Python grid](images/language-python-grid-en.png)
 
 ![TypeScript/JavaScript grid](images/language-javascript-grid-en.png)
+
+The C, C++ and Java captures below predate this change. The Python and JavaScript captures above and the shared output tests cover the updated current cell and disabled styling.
 
 ![C grid](images/language-c-grid-en.png)
 

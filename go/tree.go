@@ -345,7 +345,8 @@ func (v *TreeView) Draw(screen tcell.Screen) {
 	screen = WideSafeScreen(screen)
 	surface := v.palette["surface"].Style()
 	v.SetBackgroundColor(v.palette["surface"].BG).SetTitleColor(v.palette["body"].FG)
-	border := v.palette["hint"].Style()
+	hint, _ := TextOnSurface(v.palette, "hint", "surface")
+	border := hint
 	if v.HasFocus() {
 		border = v.palette["focus.border"].Style().Bold(true)
 	}
@@ -366,6 +367,10 @@ func (v *TreeView) Draw(screen tcell.Screen) {
 	} else {
 		rows = v.tree.Reconcile(v.state, h)
 		scroll = v.state.Scroll
+	}
+	expanded := v.state.Expanded
+	if v.Drag.Captured() {
+		expanded = v.Drag.expanded
 	}
 	for line := 0; line < h; line++ {
 		st := surface
@@ -399,7 +404,7 @@ func (v *TreeView) Draw(screen tcell.Screen) {
 			if v.ASCII {
 				arrow = ">"
 			}
-			if v.state.Expanded[n.ID] {
+			if expanded[n.ID] {
 				arrow = "▾"
 				if v.ASCII {
 					arrow = "v"
@@ -419,7 +424,7 @@ func (v *TreeView) Draw(screen tcell.Screen) {
 			name += fmt.Sprintf(" (%d)", *n.Count)
 		}
 		column := drawTreeText(screen, x+2, y+line, max(0, w-2), v.state.Horizontal, name, st)
-		secondary := v.palette["hint"].Style().Background(v.palette["surface"].BG)
+		secondary := hint
 		if selected {
 			secondary = st
 		}

@@ -2,21 +2,12 @@
 
 [한국어 (default)](README.md) · **English**
 
-0.10.0 TVR-18: [opt-in Go/Rust tab/tree drag and drop](../drag-drop.en.md), immutable host-approved movement requests, captured outside input, cancellation and keyboard alternatives. Available starting with 0.10.0.
+Go and Rust declarations are generated from source. The guides for the other SDKs cover constructors, state, events, and runnable examples.
 
-**Includes 0.9.0 TVR-24 APIs:** [optional syntax analysis and new editing APIs](../syntax.en.md) are available since 0.9.0.
-
-**0.10.0:** compose Go UI through `github.com/leechis7/tuivory/go` alone. Existing `/ui` and `/terminal` paths remain compatible. [Single import and name mappings](../ui-facade.en.md).
-
-This reference follows 0.12.6 source and **includes TVR-22–26 APIs**. [Availability and migration](../controls.en.md).
-
-Reference version: **0.12.6**. Go module: `github.com/leechis7/tuivory/go`; Rust crate: `tuivory`. Enable `ratatui` for Rust renderers and `playground` for interactive examples.
-
-- [Go public declarations](go.en.md)
-- [Rust public declarations](rust.en.md)
-- [Deprecations and migration](../api-lifecycle.en.md)
-
-[Go styles and palette usage](../go-package.en.md) · [Rust package and features](../../rust/README.en.md)
+- [Go public declarations](go.en.md) · [Styles and palettes](../go-package.en.md)
+- [Rust public declarations](rust.en.md) · [Crate features](../../rust/README.en.md)
+- [Component APIs for Python, TypeScript/JavaScript, C, C++, and Java](../languages.en.md)
+- [Installation by language](../installation.en.md) · [Deprecated APIs and migration](../api-lifecycle.en.md)
 
 ## Reading the specification
 
@@ -36,6 +27,8 @@ Declarations specify parameter and return types; the guides below specify allowe
 | [Shadows](../popup-shadows.en.md) | Popup shadows, placement, hit areas |
 | [Drawing](../overlay-drawing.en.md) | Wide glyphs and region drawing |
 
+Additional references cover [grid editing and host approval](../grid-workspace.en.md), [grid input in the five independent SDKs](../language-grid.en.md), [tab and tree dragging](../drag-drop.en.md), [syntax highlighting](../syntax.en.md), and [single imports and compatibility paths](../ui-facade.en.md).
+
 ## Regeneration
 
 Declarations and original comments are generated from source. Update semantic guides in both languages. Rust extraction uses Rust 1.88.0 JSON format 45; RUSTC_BOOTSTRAP below is required only for documentation extraction. Adjust the JSON path when CARGO_TARGET_DIR is customized.
@@ -52,15 +45,3 @@ Underlying Go aliases may show internal package names; applications use public t
 ```sh
 cargo doc --manifest-path rust/Cargo.toml --locked --all-features --no-deps --open
 ```
-
-0.8.0 TVR-26: [shared UI APIs](../ui-facade.en.md) · [Go ui](go-ui.en.md) · [Go terminal](go-terminal.en.md). Rust ui::components aliases existing renderer APIs; new InputEvent/Session/byte-span APIs are in the Rust reference.
-
-[Syntax analysis/highlighting APIs and editor migration](../syntax.en.md): 0.9.2 TVR-24 follow-up.
-
-[Grid workspace APIs and host approval](../grid-workspace.en.md): 0.11.0 TVR-7 source; Go/Rust API declarations below include these additions.
-
-TVR-7 in 0.11.1: [real grid cursor and backend integration](../grid-workspace.en.md). For real cursors in 0.11.1, Go uses NewCursorScreen/NewGridView, Rust GridWidget::render_frame.
-
-[Independent Python·TypeScript/JavaScript·C·C++·Java support](../languages.en.md): unreleased independent-component implementation work. Each implementation/runtime is independent; the existing 0.11.1 release is unchanged.
-
-[Unreleased independent Grid API](../language-grid.en.md): range selection, pointer capture, editor selection and column manipulation across the five packages.

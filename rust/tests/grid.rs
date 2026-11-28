@@ -553,3 +553,147 @@ fn row_draft_survives_source_reorder_without_changing_copy_or_focus() {
     mark(&frame, 2, "*");
     assert!((0..gutter).all(|x| frame[(x, 1)].symbol() != "-"));
 }
+
+#[cfg(feature = "ratatui")]
+#[test]
+fn shared_grid_display_states() {
+    use ratatui::{Terminal, backend::TestBackend};
+    use tuivory::{
+        ColorProfile, Theme,
+        grid::{GridCellInfo, GridRange, grid_preset},
+        ratatui::{GridWidget, Styles},
+    };
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("data/grid-work-cases.json")).unwrap();
+    let ids = ["a", "b", "c", "d"];
+    for theme in [Theme::Dark, Theme::Light, Theme::Blackwhite] {
+        for profile in [
+            ColorProfile::Ansi8,
+            ColorProfile::Ansi16,
+            ColorProfile::Indexed256,
+            ColorProfile::Truecolor,
+        ] {
+            let cols = ids
+                .iter()
+                .map(|id| GridColumn {
+                    id: id.to_string(),
+                    label: id.to_string(),
+                    width: 7,
+                    ..Default::default()
+                })
+                .collect();
+            let row = GridRecord {
+                id: "r".into(),
+                cells: ids
+                    .iter()
+                    .map(|id| {
+                        (
+                            id.to_string(),
+                            fixture["display_values"][id].as_str().unwrap().into(),
+                        )
+                    })
+                    .collect(),
+                state: ControlState {
+                    edited: true,
+                    ..Default::default()
+                },
+            };
+            let mut grid = Grid::new(cols, Box::new(MemoryRows::new(vec![row]).unwrap())).unwrap();
+            let mut opts = grid_preset("data").unwrap();
+            opts.show_cell_markers = false;
+            grid.set_options(opts).unwrap();
+            grid.set_cell_info(|_, c| GridCellInfo {
+                state: ControlState {
+                    edited: c.id == "d",
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            let styles = Styles::new(theme, profile).unwrap();
+            let mut term = Terminal::new(TestBackend::new(64, 4)).unwrap();
+            for step in fixture["display_steps"].as_array().unwrap() {
+                if step["focus"] == "b"
+                    && styles.role("grid.active").unwrap().bg
+                        == styles.role("grid.range").unwrap().bg
+                {
+                    // The data preset also reserves '>' for the current cell.
+                    let mut opts = grid.options().clone();
+                    opts.show_cell_markers = true;
+                    grid.set_options(opts).unwrap();
+                }
+                if step["range_ab"].as_bool().unwrap() {
+                    grid.select_range(GridRange {
+                        anchor_row: "r".into(),
+                        anchor_column: "a".into(),
+                        end_row: "r".into(),
+                        end_column: "b".into(),
+                    });
+                }
+                assert!(grid.focus("r", step["focus"].as_str().unwrap()));
+                term.draw(|f| {
+                    f.render_widget(
+                        GridWidget {
+                            model: &grid,
+                            styles: &styles,
+                            focused: true,
+                        },
+                        f.area(),
+                    )
+                })
+                .unwrap();
+                let buf = term.backend().buffer();
+                let geo = grid.geometry(64, 4);
+                let read = |x: usize, w: usize| {
+                    (x..x + w)
+                        .map(|i| buf[(i as u16, 1)].symbol())
+                        .collect::<String>()
+                        .trim()
+                        .to_owned()
+                };
+                assert!(read(0, geo.gutter).contains('*'));
+                for (i, span) in geo.columns.iter().enumerate() {
+                    let role = step["roles"][i].as_str().unwrap();
+                    let background = styles.role(role).unwrap().bg;
+                    let mut want = String::new();
+                    if role == "grid.active" && background == styles.role("grid.range").unwrap().bg
+                    {
+                        want.push('>');
+                    }
+                    if span.id == "d" {
+                        want.push_str("* ");
+                    }
+                    want.push_str(fixture["display_values"][&span.id].as_str().unwrap());
+                    assert_eq!(
+                        read(span.start, span.width),
+                        want,
+                        "{theme:?}/{profile:?} {step}"
+                    );
+                    assert_eq!(Some(buf[(span.start as u16, 1)].bg), background);
+                }
+            }
+            if theme == Theme::Blackwhite && profile == ColorProfile::Ansi8 {
+                let width = grid.geometry(64, 4).gutter as u16 + 1;
+                let mut tiny = Terminal::new(TestBackend::new(width, 4)).unwrap();
+                for step in fixture["one_cell_steps"].as_array().unwrap() {
+                    assert!(grid.focus("r", step["focus"].as_str().unwrap()));
+                    tiny.draw(|f| {
+                        f.render_widget(
+                            GridWidget {
+                                model: &grid,
+                                styles: &styles,
+                                focused: true,
+                            },
+                            f.area(),
+                        )
+                    })
+                    .unwrap();
+                    assert_eq!(
+                        tiny.backend().buffer()[(width - 1, 1)].symbol(),
+                        step["mark"].as_str().unwrap()
+                    );
+                }
+            }
+            assert_eq!(grid.handle("copy_range", 4).text, "A\tB");
+        }
+    }
+}

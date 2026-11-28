@@ -48,6 +48,8 @@ C는 `tui_list_free/tui_picker_free`로 해제하고 `tui_casefold` 반환 문�
 
 [공유 사례](../design/collections-cases.json), 1,585개 대소문자 매핑 전수 검사, 안정 ID 갱신과 선택 확정/취소, C/C++ 메모리 검사·정적 외부 적용 앱·JAR·wheel/npm, 12팔레트 좁은 화면과 실제 PTY를 검사합니다. [검증 기록](evidence/language-collections-results.json)에 로컬·CI·dev 통합·제품 게시 상태를 구분합니다. 물리 터미널 글꼴·깜빡임 검증은 별도입니다.
 
+아래 C·C++·Java 캡처에는 이전 비활성 색상이 표시됩니다. 현재 색상은 Python·JavaScript 캡처에서 확인할 수 있습니다. [비활성 상태 가이드](disabled-states.md)
+
 | 언어 | 목록 | 검색 선택기 |
 | --- | --- | --- |
 | Python | ![Python 목록](images/language-python-list.png) | ![Python 선택기](images/language-python-picker.png) |

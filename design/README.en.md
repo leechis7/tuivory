@@ -2,12 +2,6 @@
 
 [한국어 (default)](README.md) · **English**
 
-0.10.0 TVR-18: [opt-in Go/Rust tab/tree drag and drop](../docs/drag-drop.en.md), immutable host-approved movement requests, captured outside input, cancellation and keyboard alternatives. Available starting with 0.10.0.
-
-**0.9.0 TVR-24:** [optional Oracle SQL/PLSQL analysis, common tokens and editor migration](../docs/syntax.en.md). Go uses one root import; Rust opts in with syntax-sql.
-
-**0.8.0:** compose Go UI through `github.com/leechis7/tuivory/go` alone. Existing `/ui` and `/terminal` paths remain compatible. [Single import and name mappings](../docs/ui-facade.en.md).
-
 Status: draft. Tuivory provides reusable TUI components and styles. This specification provides shared guidance for consistent themes, color profiles, and component states across packages. It and the [shared tokens](tokens/README.en.md) are language-independent; they declare neither a stable product version nor an external standard.
 
 ## Specification scope
@@ -49,17 +43,17 @@ New widget adapters need framework-specific checks for theme round trips, focus/
 
 At either horizontal overlay/shadow edge, replace intersected wide graphemes with spaces while retaining outside styles. Hosts repaint backgrounds; regressions inspect buffers after presentation. [Go implementation and validation scope](../docs/overlay-drawing.en.md).
 
-[TVR-17 grid options, priority and original-value/host boundaries](../docs/grid.en.md): simple/data presets on one Go/Rust core; included in 0.4.0.
+[TVR-17 grid options, priority and original-value/host boundaries](../docs/grid.en.md): simple/data presets on one Go/Rust core; included in 0.3.0.
 
 Follow the [component/application boundary](../docs/component-boundary.en.md). Example screens/keymaps are host choices, not a mandatory application framework.
 
-[Shared menus](../docs/menus.en.md): Go/Rust hierarchy, bar/back navigation, shortcuts/disabled state, popup/caller-context requests and bilingual database-free hosts. Included in 0.4.0, absent from v0.2.0 tags.
+Hierarchical menus in Go and Rust have supported menu bars, submenu navigation and return to the invoking item since 0.3.0. [Shared menus](../docs/menus.en.md) · [Menu APIs for the five independent SDKs](../docs/language-menu.en.md)
 
 [Surface/text background rules](surfaces.en.md): actual-surface plain text, explicit state backgrounds, contrast correction and binding APIs.
 
 [Disabled states across twelve palettes](../docs/disabled-states.en.md): no ordinary disabled prefixes, gray/Dim foregrounds, blocked input and localized runnable references.
 
-[API lifecycle, deprecation and migration](../docs/api-lifecycle.en.md) · [Public API overlap audit](../docs/api-overlap-audit.en.md): distinguish unreleased targets, replacements and first-release/removal plans.
+The lifecycle guide lists each API’s support status, first deprecation release and replacement. [API lifecycle](../docs/api-lifecycle.en.md) · [Public API overlap audit](../docs/api-overlap-audit.en.md)
 
 TVR-19 in 0.5.0 adds optional popup shadows, disabled by default: `off/auto/solid/dim`, placement including the full footprint, card-only hit testing and wide-glyph boundary protection. Hosts own backdrop redraws and opening/closing. [APIs, runnable examples and 12-palette views](../docs/popup-shadows.en.md).
 
@@ -69,4 +63,10 @@ TVR-19 in 0.5.0 adds optional popup shadows, disabled by default: `off/auto/soli
 
 0.10.2 TVR-29 unifies auto/solid as one cell right and half a row down, with backdrop-aware dark contrast, half-block caps and ASCII dots. Reserve a full row; shadow cells replace backdrop text and never receive input. Keep Dim as whole-cell compatibility only. Tags through 0.10.0 retain the previous appearance.
 
-[Independent Python·TypeScript/JavaScript·C·C++·Java support](../docs/languages.en.md): unreleased package/Tree verification work. Each implementation/runtime is independent; the existing 0.11.1 release is unchanged.
+Independent SDKs for Python, TypeScript/JavaScript, C, C++, and Java have shipped since 0.12.0. [Language support](../docs/languages.en.md) · [Installation](../docs/installation.en.md)
+
+0.10.0 TVR-18: [opt-in Go/Rust tab/tree drag and drop](../docs/drag-drop.en.md), immutable host-approved movement requests, captured outside input, cancellation and keyboard alternatives. Available starting with 0.10.0.
+
+**0.9.0 TVR-24:** [optional Oracle SQL/PLSQL analysis, common tokens and editor migration](../docs/syntax.en.md). Go uses one root import; Rust opts in with syntax-sql.
+
+**0.8.0:** compose Go UI through `github.com/leechis7/tuivory/go` alone. Existing `/ui` and `/terminal` paths remain compatible. [Single import and name mappings](../docs/ui-facade.en.md).

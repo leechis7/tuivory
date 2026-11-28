@@ -2,7 +2,11 @@
 
 **한국어 (기본)** · [English](work-tracking.en.md)
 
+현재 패키지 제공 범위는 [언어 지원표](languages.md)에서 확인합니다. 아래 일감 상태와 검사 결과는 각 개발 단계 당시의 기록입니다.
+
 Tuivory는 독립 프로젝트이며 Jira 표시 이름은 **Tuivory**, 키는 **TVR**입니다. 기능·문서 작업은 실제 TVR 일감을 확인한 뒤 진행합니다.
+
+## 초기 개발 이력
 
 | 일감 | 범위 | 검증·게시 상태 |
 | --- | --- | --- |
@@ -14,13 +18,13 @@ Tuivory는 독립 프로젝트이며 Jira 표시 이름은 **Tuivory**, 키는 *
 | [TVR-6](https://leechis7.atlassian.net/browse/TVR-6) | Go 모듈 에픽 | 진행 중 유지. Go go/v0.1.0 배포에 언어별 bin 경로와 공통 API 포함. CI·게시 근거는 일감 댓글 참조 |
 | [TVR-7](https://leechis7.atlassian.net/browse/TVR-7) | Go·Rust 공통 UI 에픽 | 진행 중. 지원 점검·Tree·탭·패널·분할·상태·경로 양 언어 구현 및 로컬 검증·커밋. v0.1.0 배포. CI·게시 근거는 댓글 참조, 실제 앱 적용은 별도 검증 |
 
-PR #1의 병합 커밋은 `5c3242ff17c719d7558d447c93477234f75fe698`입니다. [dev CI](https://github.com/leechis7/tuivory/actions/runs/40062239810)와 [main CI](https://github.com/leechis7/tuivory/actions/runs/40062241916)는 모두 통과했습니다. 이 병합은 새 태그·Release 배포가 아니며 당시 배포된 Go 버전은 `v0.0.1`이었습니다. 현재 버전은 `v0.2.0`입니다.
+PR #1의 병합 커밋은 `5c3242ff17c719d7558d447c93477234f75fe698`입니다. [dev CI](https://github.com/leechis7/tuivory/actions/runs/40062239810)와 [main CI](https://github.com/leechis7/tuivory/actions/runs/40062241916)는 모두 통과했습니다. 이 병합은 새 태그·Release 배포가 아니며 당시 배포된 Go 버전은 `v0.0.1`이었습니다. 이후 [v0.2.0](release-0.2.0.md)을 배포했습니다.
 
 통합 브랜치는 `main`·`dev`, 작업 브랜치는 `codex/실제-TVR-키-설명`을 사용합니다. 상태는 할 일 → 진행 중 → 검토 → 완료이며 한 번에 하나의 작업을 진행합니다. 기능 변경 시 관련 문서도 한국어·영어 함께 현행화하고 로컬 검증·원격 CI·게시·태그 배포를 구분합니다. 커밋·GitHub 게시는 해당 변경에 대한 명시적 승인이 필요합니다.
 
 후속 작업의 로컬 검증 결과는 해당 TVR 일감 댓글에 기록합니다. 기존 PR의 성공 CI를 후속 로컬 변경의 CI 결과로 간주하지 않습니다.
 
-GitHub 자동 개발 활동 연동은 GitHub for Atlassian의 저장소 접근 설정에 따릅니다. 수동 출처 링크와 자동 연동 완료를 구분합니다. 미구현 언어별 UI 패키지와 실제 단말 검증은 [로드맵](roadmap.md)을 참고하세요.
+GitHub 자동 개발 활동 연동은 GitHub for Atlassian의 저장소 접근 설정에 따릅니다. 수동 출처 링크와 자동 연동 완료를 구분합니다. 후속 패키지와 실제 단말 검증 방향은 [로드맵](roadmap.md)을 참고하세요.
 
 ## 정적 배포 후속 작업
 

@@ -105,4 +105,4 @@ Do not assign one status to the whole guide. Record validation levels separately
 
 ## Standalone execution and static linking
 
-All distributed language executables must run without dynamic loaders, shared libraries or separately installed language runtimes; libraries preserve host static linking. Build dependencies are allowed. Interpreter-based references remain distinct from standalone distributions. [Static distribution](static-build.en.md)
+Go, Rust, C, and C++ SDKs support statically linked host applications. Standalone executables distributed for these languages run without a dynamic loader or shared libraries. Python, TypeScript/JavaScript, and Java packages use Python, Node.js, and the JVM respectively. The Shell reference runs in a shell interpreter. [Distribution and validation](static-build.en.md)

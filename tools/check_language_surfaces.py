@@ -5,7 +5,7 @@ from pathlib import Path
 from check_languages import ROOT,quote,run
 from check_language_feedback import statements
 from build_language import build
-from ansi_cells import read_cells
+from ansi_cells import disabled_style, read_cells
 F=json.loads((ROOT/'design/surface-cases.json').read_text())
 def color(s):return str((int(s[1:],16)|0x1000000)if s.startswith('#')else int(s))
 def validate_output(output):
@@ -20,7 +20,7 @@ def validate_output(output):
         assert cells[21,1][2]==background,heading
         assert cells[1,8][1:3]==(p['body']['foreground'],p['body']['background']),heading
         assert cells[0,0][0]=='O',heading
-        assert cells[1,2][4],heading
+        assert cells[1,2][1:6] == disabled_style(p, surface),heading
 
 def source(lang):
     c=lang=='c';java=lang=='java'
@@ -44,7 +44,7 @@ int main(void){''')
         for colors in ['8','16','256','truecolor']:
             for surface in F['surfaces']:
                 if c:
-                    out.append('{TuiCanvas*c=tui_canvas_new(26,10,'+quote(theme)+','+quote(colors)+');assert(c);assert(tui_canvas_write(c,0,0,"Outside","body",0,26)==TUI_OK);TuiSurface surface={'+quote(surface)+'};assert(tui_surface_draw(&surface,c,(TuiRect){1,1,24,8},paint,NULL)==TUI_OK);TuiStyle raw,bound;assert(tui_style('+quote(theme)+','+quote(colors)+',"body",0,&raw)==TUI_OK);assert(tui_canvas_write_style(c,1,8,"Raw",&raw,3)==TUI_OK);TuiState state={.selected=1};assert(tui_control_on_surface('+quote(theme)+','+quote(colors)+',state,'+quote(surface)+',0,&bound)==TUI_OK);assert(tui_style('+quote(theme)+','+quote(colors)+',"selection",0,&raw)==TUI_OK);assert(bound.foreground==raw.foreground&&bound.background==raw.background);state.disabled=1;assert(tui_control_on_surface('+quote(theme)+','+quote(colors)+',state,'+quote(surface)+',1,&bound)==TUI_OK&&bound.dim&&!bound.underline);char*ansi=tui_canvas_ansi(c);assert(ansi);printf("FRAME|'+theme+'|'+colors+'|'+surface+'\\n%s\\nEND\\n",ansi);tui_string_free(ansi);tui_canvas_free(c);}')
+                    out.append('{TuiCanvas*c=tui_canvas_new(26,10,'+quote(theme)+','+quote(colors)+');assert(c);assert(tui_canvas_write(c,0,0,"Outside","body",0,26)==TUI_OK);TuiSurface surface={'+quote(surface)+'};assert(tui_surface_draw(&surface,c,(TuiRect){1,1,24,8},paint,NULL)==TUI_OK);TuiStyle raw,bound;assert(tui_style('+quote(theme)+','+quote(colors)+',"body",0,&raw)==TUI_OK);assert(tui_canvas_write_style(c,1,8,"Raw",&raw,3)==TUI_OK);TuiState state={.selected=1};assert(tui_control_on_surface('+quote(theme)+','+quote(colors)+',state,'+quote(surface)+',0,&bound)==TUI_OK);assert(tui_style('+quote(theme)+','+quote(colors)+',"selection",0,&raw)==TUI_OK);assert(bound.foreground==raw.foreground&&bound.background==raw.background);state.disabled=1;assert(tui_control_on_surface('+quote(theme)+','+quote(colors)+',state,'+quote(surface)+',1,&bound)==TUI_OK&&!bound.underline);char*ansi=tui_canvas_ansi(c);assert(ansi);printf("FRAME|'+theme+'|'+colors+'|'+surface+'\\n%s\\nEND\\n",ansi);tui_string_free(ansi);tui_canvas_free(c);}')
                 elif java:
                     out.append('{var p=new Palette('+quote(theme)+','+quote(colors)+');var c=new Canvas(26,10,p);c.write(0,0,"Outside","body");new Surface('+quote(surface)+').draw(c,new Rect(1,1,24,8),child->{var b=new Badge();b.label="Text";b.draw(child,new Rect(0,0,20,1));var chip=new Chip("off","Disabled");chip.state.disabled=true;chip.draw(child,new Rect(0,1,20,1));new Help(List.of(new Shortcut("x","Help"))).draw(child,new Rect(0,2,20,1));child.panel(new Rect(0,3,20,3),"Panel",true,false);child.write(0,6,"Selection","selection");new Container(List.of(new LayoutItem("body"))).draw(child,new Rect(20,0,2,2),(id,inner,focused)->inner.write(0,0,"OK","body"));String[]explicitRoles={"field","selection","edited","header","editor","button","button.focus"};for(int n=0;n<7;n++)child.write(10+n,6,"X",explicitRoles[n]);child.writeStyle(0,7,"Raw",p.style("body"));});var state=new State();state.selected=true;check(p.controlOnSurface(state,'+quote(surface)+',false).equals(p.style("selection")));state.disabled=true;check(!p.controlOnSurface(state,'+quote(surface)+',true).underline());System.out.print("FRAME|'+theme+'|'+colors+'|'+surface+'\\n"+c.ansi()+"\\nEND\\n");}')
                 else:

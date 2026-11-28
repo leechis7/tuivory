@@ -3,6 +3,9 @@
     {"theme":"light","colors":"16","role":"success","surface":"surface","foreground":"0","background":"7"},
     {"theme":"light","colors":"8","role":"body","surface":"button.focus","foreground":"7","background":"4"},
     {"theme":"dark","colors":"8","role":"disabled","surface":"editor","foreground":"7","background":"0","dim":true},
+    {"theme":"light","colors":"16","role":"disabled","surface":"surface","foreground":"8","background":"7","dim":false},
+    {"theme":"light","colors":"256","role":"disabled","surface":"surface","foreground":"244","background":"254","dim":false},
+    {"theme":"light","colors":"truecolor","role":"disabled","surface":"surface","foreground":"#808080","background":"#e4eaf0","dim":false},
     {"theme":"light","colors":"truecolor","role":"hint","surface":"field","foreground":"#485869","background":"#ffffff"},
     {"theme":"dark","colors":"256","role":"error","surface":"selection","foreground":"255","background":"24"},
     {"theme":"blackwhite","colors":"8","role":"success","surface":"editor","foreground":"7","background":"0"}

@@ -8,6 +8,31 @@ def tree():
     t=Tree([Node(**x)for x in F['tree']]);t.expanded={'root','a'};return t
 
 class Drag(unittest.TestCase):
+    def test_tab_drag_only_hits_the_drawn_title_row(self):
+        for case in F['tab_pointer_layouts']:
+            h, title = case['height'], case['title_row']
+            with self.subTest(height=h):
+                model = Tabs([Tab('a', 'A'), Tab('b', 'B')])
+                canvas = Canvas(20, h)
+                drag = DragState(True)
+                drag.draw(model, canvas, Rect(0, 0, 20, h))
+                def pointer(action, x, y):
+                    return drag.pointer(model, DragPointer(action, x, y, 20, h))
+
+                for y, line in enumerate(canvas.lines()):
+                    self.assertEqual('A' in line, y == title)
+                    pointer('down', 3, y)
+                    self.assertEqual(drag.captured, y == title)
+                    drag.cancel()
+
+                for y in range(h):
+                    pointer('down', 3, title)
+                    pointer('move', 11, y)
+                    self.assertEqual(drag.allowed, y == title)
+                    request = pointer('up', 11, y)
+                    self.assertEqual(request.target_id if request else None, 'b' if y == title else None)
+                    self.assertFalse(drag.captured)
+
     def test_shared_immutable_requests_and_exact_revision(self):
         for case in F['cases']:
             with self.subTest(case=case):

@@ -22,7 +22,8 @@ class Surfaces(unittest.TestCase):
                         self.assertEqual(c.data[0][0].style,p.style(role))
                     for name in ['selected','edited']:
                         state=ui.ControlState(**{name:True});self.assertEqual(p.control_on_surface(state,surface),p.style(state.role))
-                    s=p.control_on_surface(ui.ControlState(disabled=True,selected=True),surface,focused=True);self.assertFalse(s.underline);self.assertTrue(s.dim)
+                    s=p.control_on_surface(ui.ControlState(disabled=True,selected=True),surface,focused=True);self.assertFalse(s.underline)
+                    self.assertEqual(s.dim, s.foreground in (p.style('body').foreground, p.style(surface).foreground))
                     self.assertFalse(p.text_on_surface('disabled',surface,focused=True).underline)
     def test_borderless_nested_painting_exact_styles_and_failure(self):
         for theme in ['dark','light','blackwhite']:

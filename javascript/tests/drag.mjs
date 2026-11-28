@@ -26,6 +26,23 @@ const p = (action, x, y, width = 60, height = 2) => ({
   width,
   height,
 });
+for (const { height, title_row: title } of f.tab_pointer_layouts) {
+  const tabs = new ui.Tabs([{ id: "a", title: "A" }, { id: "b", title: "B" }]);
+  const canvas = new ui.Canvas(20, height), drag = new ui.DragState(true);
+  const pointer = (action, x, y) => drag.pointer(tabs, p(action, x, y, 20, height));
+  drag.draw(tabs, canvas, ui.rect(0, 0, 20, height));
+  for (let y = 0; y < height; y++) {
+    assert.equal(canvas.lines()[y].includes("A"), y === title);
+    pointer("down", 3, y);
+    assert.equal(drag.captured, y === title);
+    drag.cancel();
+    pointer("down", 3, title);
+    pointer("move", 11, y);
+    assert.equal(drag.allowed, y === title);
+    assert.equal(pointer("up", 11, y)?.targetId, y === title ? "b" : undefined);
+    assert.equal(drag.captured, false);
+  }
+}
 for (const c of f.cases) {
   const m = c.kind === "tabs" ? tabs() : tree(),
     before = snapshot(m);

@@ -21,6 +21,19 @@ ANSI 팔레트(참조/사용자 변경/미확인), 굵게 설정:
 자료 위치, 확인 날짜:
 ```
 
+## 0.12.6 이후 디자인 가이드 회귀 검사
+
+2026-11-21, Linux ARM64에서 `e2ab5ae`를 기준으로 수정한 소스를 검사했습니다. Go는 `Show()` 이후의 셀, Rust는 Ratatui 출력 버퍼, 나머지 SDK는 Canvas 또는 ANSI 출력을 읽었습니다. 표의 수치는 이 변경에 대한 로컬 검사입니다.
+
+| 대상 | 확인한 동작과 결과 |
+| --- | --- |
+| 일곱 SDK의 그리드 | SDK마다 12팔레트에서 네 번의 이동·범위 변경, 흑백 8색에서 폭 한 칸의 빈 셀·수정 셀을 확인했습니다. 350개 출력이 통과했습니다. [공통 데이터](../../design/grid-work-cases.json) · [흑백 화면](../images/grid-range-blackwhite-8.png) |
+| 탭과 트리 | 높이 1·2·3·5의 탭에서 제목 줄에만 드래그·놓기가 동작했습니다. 트리에서는 말단과 개수 0, 보조 설명, 선택·포커스, 한글 중간에 걸친 가로 이동과 미리보기 행을 검사했습니다. [포인터 사례](../../design/drag-cases.json) · [트리 사용법](../tree.md) |
+| 비활성 글자 | 기본 표면 및 다른 배경에서 전경·배경·굵기·Dim·밑줄을 검사했습니다. C·C++·Java는 각각 12팔레트 × 4표면, 총 144개 ANSI 프레임이 통과했습니다. [표면 사례](../../design/surface-cases.json) |
+| 터미널 입출력 | Python·JavaScript 예제를 소스에서 실행했습니다. 그리드·문서·문법 강조·확인창·표면·드래그·워크스페이스·트리를 한글 라이트 16색, 영어 흑백 8색 ASCII, 한글 다크 True Color에서 조작했습니다. 48개 PTY 시나리오가 통과했습니다. |
+
+물리 단말의 사용자 팔레트·폰트에 따른 명암은 실측하지 않았습니다. 이 시점의 변경은 로컬 미커밋이며 GitHub CI·배포 전입니다.
+
 ## 출발 사례: LazyOra LORA-69
 
 [조사 기록](https://github.com/leechis7/lazyora/blob/a38c46ed7f5d85e1fc8f823ef4bfe6fabfdb17f7/docs/audits/lora-69.md) · [적용·검증 기록](https://github.com/leechis7/lazyora/blob/a38c46ed7f5d85e1fc8f823ef4bfe6fabfdb17f7/docs/audits/lora-69-implementation.md)

@@ -384,12 +384,14 @@ func GridKey(e *tcell.EventKey) string {
 }
 func NewGridView(model *Grid, palette Palette, onEvent func(GridEvent)) (*RowsView, error) {
 	width, height := 1, 1
-	v, e := NewRowsView(func(w, h int) []ComponentLine { width, height = w, h; return model.Layout(w, h) }, palette)
-	if v != nil {
-		v.PreserveBackgrounds = true
-	}
+	v, e := NewRowsView(nil, palette)
 	if e != nil {
 		return nil, e
+	}
+	v.PreserveBackgrounds = true
+	v.Rows = func(w, h int) []ComponentLine {
+		width, height = w, h
+		return model.layout(w, h, v.palette["grid.active"].BG == v.palette["grid.range"].BG)
 	}
 	emit := func(e GridEvent) {
 		if onEvent != nil && e.Kind != "" {

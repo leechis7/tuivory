@@ -60,9 +60,9 @@ def check(language,command,lang,theme,colors,ascii,demo="tree"):
             check_document_example(language,lang,theme,colors,ascii,master,slave,process,captured,screen,drain)
         elif demo in ('shadow','dialog'):
             from check_popup_example import check_popup_example
-            check_popup_example(language,demo,lang,ascii,master,slave,process,captured,screen,drain)
+            check_popup_example(language,demo,lang,theme,colors,ascii,master,slave,process,captured,screen,drain)
         elif demo=='surface':
-            from ansi_cells import read_cells,complete_frame
+            from ansi_cells import disabled_style,read_cells,complete_frame
             palettes=json.loads((ROOT/'design/tokens/candidate.json').read_text())['palettes'];palette=palettes[theme+'-'+colors]
             def visible():return '\n'.join(''.join(row)for row in screen.rows[:24])
             def wait_text(value):
@@ -85,7 +85,7 @@ def check(language,command,lang,theme,colors,ascii,demo="tree"):
                 assert frame is not None,(language,'incomplete surface frame',bytes(captured[-400:]))
                 current=read_cells(frame.decode())
                 for yy in [1,2,3,4,7,9]:assert current[1,yy][2]==palette[role]['background'],(language,theme,colors,role,yy,current[1,yy])
-                assert current[1,4][4],(language,'disabled Dim absent')
+                assert current[1,4][1:6] == disabled_style(palette, role),(language,'disabled style',role)
                 assert current[1,5][2]==palette['selection']['background'],(language,'selection background lost')
                 assert current[1,6][2]==palette['edited']['background'],(language,'edited background lost')
             wait_text('Surface: editor'if lang=='en'else'바탕: 편집');styles('editor')

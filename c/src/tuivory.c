@@ -340,8 +340,9 @@ TuiResult tui_style(const char *theme, const char *profile, const char *role,
     return TUI_INVALID;
   {
     const unsigned *v = tui_palette_data[(t * 4 + p) * role_count + r];
-    *out = (TuiStyle){v[0],    v[1], (int)v[2], !strcmp(role, "disabled"),
-                      focused, 0};
+    int disabled = !strcmp(role, "disabled");
+    *out = (TuiStyle){v[0], v[1], (int)v[2] && !disabled, disabled && p == 0,
+                      focused && !disabled, 0};
   }
   return TUI_OK;
 }
@@ -405,7 +406,7 @@ TuiResult tui_text_on_surface(const char *theme, const char *profile,
     text.foreground = base.foreground;
   if (!strcmp(role, "disabled")) {
     text.bold = 0;
-    text.dim = 1;
+    text.dim = text.dim || text.foreground == base.foreground;
   }
   text.underline = !!focused && strcmp(role, "disabled") != 0;
   *out = text;
@@ -1053,100 +1054,87 @@ TuiEvent tui_tree_click(TuiTree *t, int x, int y, int height) {
     }
   return none;
 }
+static TuiResult tree_paint_span(TuiCanvas *c, TuiRect row, int *column,
+                                 const char *text, const char *role, int focused) {
+  size_t start = 0, length = strlen(text);
+  while (start < length && *column < 2) {
+    size_t end;
+    int width;
+    if (!cluster(text, length, start, &end, &width))
+      return TUI_INVALID;
+    *column += width;
+    start = end;
+  }
+  if (start == length || *column >= row.width)
+    return TUI_OK;
+  TuiResult result = tui_canvas_write(c, row.x + *column, row.y, text + start,
+                                      role, focused, row.width - *column);
+  if (result == TUI_OK)
+    *column += tui_cells(text + start);
+  return result;
+}
+
 static TuiResult tree_draw_at(TuiTree *t, TuiCanvas *c, TuiRect r, int focused,
                               int ascii, int follow) {
-  int i, index = 0, y = 0;
-  TuiResult result;
   if (!t || !c)
     return TUI_INVALID;
-  result = tui_canvas_fill(c, r, "surface");
+  TuiResult result = tui_canvas_fill(c, r, "surface");
   if (result != TUI_OK)
     return result;
   if (follow)
     reconcile(t, r.height);
-  for (i = 0; i < (int)t->count && y < r.height; i++)
-    if (visible(t, i)) {
-      Buffer b = {0};
-      int k;
-      char count[64];
-      if (index++ < t->scroll)
-        continue;
-      append(&b, t->selected == i ? "> " : "  ");
-      for (k = 0; k < t->depth[i]; k++)
-        append(&b, "  ");
-      append(&b, t->branch[i] ? t->expanded[i] ? ascii ? "v" : "▾"
-                                : ascii        ? ">"
-                                               : "▸"
-                              : " ");
-      append(&b, " ");
-      {
-        const char *icon = ascii ? t->nodes[i].ascii_icon : t->nodes[i].icon;
-        if (*icon) {
-          append(&b, icon);
-          append(&b, " ");
-        }
-      }
-      append(&b, t->nodes[i].name);
-      if (*t->nodes[i].secondary) {
-        append(&b, "  ");
-        append(&b, t->nodes[i].secondary);
-      }
-      if (t->nodes[i].has_count) {
-        snprintf(count, sizeof(count), " (%llu)", t->nodes[i].count);
-        append(&b, count);
-      }
-      if (b.failed) {
-        free(b.s);
+  if (r.width == 0)
+    return TUI_OK;
+  int index = 0, y = 0;
+  for (int i = 0; i < (int)t->count && y < r.height; ++i) {
+    if (!visible(t, i) || index++ < t->scroll)
+      continue;
+    TuiRect row = {r.x, r.y + y++, r.width, 1};
+    const int selected = t->selected == i;
+    const int row_focus = selected && focused;
+    const char *role = selected ? "selection" : "body";
+    if (selected) {
+      char *marker = malloc((size_t)r.width + 1);
+      if (!marker)
         return TUI_NOMEM;
-      }
-      {
-        Buffer rendered = {0};
-        size_t start = 2, end, length = strlen(b.s);
-        int skipped = 0, used = 0, glyph_width;
-        int body_width = max(0, r.width - 2), truncated;
-        while (start < length && skipped < t->horizontal) {
-          if (!cluster(b.s, length, start, &end, &glyph_width)) {
-            free(b.s);
-            return TUI_INVALID;
-          }
-          skipped += glyph_width;
-          start = end;
-        }
-        truncated = tui_cells(b.s + start) > body_width;
-        append(&rendered, t->selected == i ? "> " : "  ");
-        while (start < length) {
-          char saved;
-          if (!cluster(b.s, length, start, &end, &glyph_width)) {
-            free(rendered.s);
-            free(b.s);
-            return TUI_INVALID;
-          }
-          if (used + glyph_width > body_width - (truncated && body_width > 0))
-            break;
-          saved = b.s[end];
-          b.s[end] = 0;
-          append(&rendered, b.s + start);
-          b.s[end] = saved;
-          used += glyph_width;
-          start = end;
-        }
-        if (truncated && body_width > 0)
-          append(&rendered, "~");
-        if (rendered.failed) {
-          free(rendered.s);
-          free(b.s);
-          return TUI_NOMEM;
-        }
-        result = tui_canvas_write(c, r.x, r.y + y, rendered.s,
-                                  t->selected == i ? "selection" : "body",
-                                  focused && t->selected == i, r.width);
-        free(rendered.s);
-      }
-      free(b.s);
+      memset(marker, ' ', r.width);
+      marker[0] = '>';
+      marker[r.width] = 0;
+      result = tui_canvas_write(c, row.x, row.y, marker, role, row_focus, row.width);
+      free(marker);
       if (result != TUI_OK)
         return result;
-      y++;
     }
+    Buffer primary = {0};
+    for (int k = 0; k < t->depth[i]; ++k)
+      append(&primary, "  ");
+    const char *arrow = ascii ? "." : "·";
+    if (t->branch[i])
+      arrow = t->expanded[i] ? (ascii ? "v" : "▾") : (ascii ? ">" : "▸");
+    append(&primary, arrow);
+    append(&primary, " ");
+    const char *icon = ascii ? t->nodes[i].ascii_icon : t->nodes[i].icon;
+    if (*icon) {
+      append(&primary, icon);
+      append(&primary, " ");
+    }
+    append(&primary, t->nodes[i].name);
+    if (t->nodes[i].has_count) {
+      char count[64];
+      snprintf(count, sizeof(count), " (%llu)", t->nodes[i].count);
+      append(&primary, count);
+    }
+    int column = 2 - t->horizontal;
+    result = primary.failed ? TUI_NOMEM : tree_paint_span(c, row, &column, primary.s, role, row_focus);
+    free(primary.s);
+    const char *secondary_role = selected ? "selection" : "hint";
+    if (result == TUI_OK)
+      result = tree_paint_span(c, row, &column, "  ", secondary_role, row_focus);
+    if (result == TUI_OK)
+      result = tree_paint_span(c, row, &column, t->nodes[i].secondary, secondary_role, row_focus);
+    if (result != TUI_OK)
+      return result;
+  }
   return TUI_OK;
 }
 static char *clean_copy(const char *s) {
@@ -1443,12 +1431,14 @@ TuiEvent tui_tabs_click(TuiTabs *t, int x, int width) {
   }
   return none;
 }
+static int tab_title_row(int height) { return height >= 3; }
+
 static TuiResult tabs_draw_rail(const TuiTabs *t, TuiCanvas *c, TuiRect r,
                                  const TuiTabCell *views, size_t n, int focused, int ascii) {
   TuiResult result = tui_canvas_fill(c, r, "surface");
   if (result != TUI_OK || !r.height)
     return result;
-  int y = r.y + (r.height >= 3);
+  int y = r.y + tab_title_row(r.height);
   const char *edge = ascii ? "|" : "│", *dash = ascii ? "-" : "─";
   TuiStyle border;
   result = tui_text_on_surface(c->theme, c->profile, "hint", c->surface, 0, &border);
@@ -9764,7 +9754,9 @@ static TuiResult grid_info(TuiGrid *g, const TuiGridRecord *r, size_t column,
       return v;
   }
   const TuiGridCell *c = grid_cell(r, g->columns[column].id);
-  out->state = grid_combine(out->state, r->state);
+  TuiState row_state = r->state;
+  row_state.edited = 0;
+  out->state = grid_combine(out->state, row_state);
   if (c)
     out->state = grid_combine(out->state, c->state);
   out->is_null = out->is_null || (c && c->is_null);
@@ -11260,7 +11252,7 @@ int tui_grid_auto_fit_column(TuiGrid *g, const char *id, int height) {
                                         : "";
     width = max(
         width, tui_cells(text) +
-                   (info.state.edited && g->options.show_cell_markers ? 2 : 0));
+                   (info.state.edited ? 2 : 0));
     grid_info_clear(&info);
     grid_record_clear(&r);
   }
@@ -11355,7 +11347,7 @@ static TuiResult grid_auto_widths(TuiGrid *g, int body_rows, int **out) {
       widths[c] =
           max(widths[c],
               tui_cells(text) + 2 * g->options.padding +
-                  (info.state.edited && g->options.show_cell_markers ? 2 : 0));
+                  (info.state.edited ? 2 : 0));
       grid_info_clear(&info);
     }
     widths[c] = max(co.min_width, min(co.max_width, widths[c]));
@@ -11638,7 +11630,7 @@ TuiResult tui_grid_edit_cursor(TuiGrid *g, int width, int height, int *x,
     tui_grid_geometry_free(geo);
     return result;
   }
-  int extra = info.state.edited && g->options.show_cell_markers ? 2 : 0,
+  int extra = info.state.edited ? 2 : 0,
       room = span->width - 2 * g->options.padding - extra;
   grid_info_clear(&info);
   int yy = geo->info.header_rows + (int)(i - geo->info.top) * geo->info.stride;
@@ -11815,6 +11807,12 @@ TuiResult tui_grid_draw(TuiGrid *g, TuiCanvas *canvas, TuiRect r, int focused,
                                                             : canvas->surface);
   if (result != TUI_OK)
     goto fail;
+  TuiStyle current_row_style, active_style, range_style;
+  tui_style(child->theme, child->profile, "body", 0, &current_row_style);
+  tui_style(child->theme, child->profile, "grid.active", 0, &active_style);
+  tui_style(child->theme, child->profile, "grid.range", 0, &range_style);
+  current_row_style.bold = 1;
+  int mark_current = active_style.background == range_style.background;
   TuiGridGeometryInfo gi = geo->info;
   geo->row_ids = calloc(gi.body_rows ? gi.body_rows : 1, sizeof(*geo->row_ids));
   if (!geo->row_ids) {
@@ -11881,7 +11879,7 @@ TuiResult tui_grid_draw(TuiGrid *g, TuiCanvas *canvas, TuiRect r, int focused,
         snprintf(value, sizeof(value), "%zu", i + 1);
       const char *mark = !g->options.row_numbers ? "" : draft == TUI_GRID_ROW_ADDED ? "+" :
                          draft == TUI_GRID_ROW_MODIFIED ? "*" :
-                         draft == TUI_GRID_ROW_DELETED ? (ascii || g->options.ascii ? "-" : "−") : "";
+                         draft == TUI_GRID_ROW_DELETED ? (ascii || g->options.ascii ? "-" : "−") : record.state.edited ? "*" : "";
       int room = max(0, gi.gutter - 1);
       const char *number = value;
       if (*mark && (int)strlen(value) > room)
@@ -11933,20 +11931,18 @@ TuiResult tui_grid_draw(TuiGrid *g, TuiCanvas *canvas, TuiRect r, int focused,
                          : state.invalid                       ? "error"
                          : active && g->options.highlight_cell ? "grid.active"
                          : state.edited && g->options.preserve_edited ? "edited"
-                         : ((g->options.highlight_row && i == g->row) ||
-                            (in_range && g->has_selection))
-                             ? "grid.range"
+                         : in_range && g->has_selection ? "grid.range"
+                         : state.edited ? "edited"
+                         : g->options.highlight_row && i == g->row ? "grid.current-row"
                          : g->options.striped && i % 2 ? "surface"
                                                        : "body";
       if (editing)
         role = g->edit.pending                   ? "hint"
                : g->edit.error && *g->edit.error ? "error"
                                                  : "field";
-      int padding = min(g->options.padding, span->width / 2),
-          marker = state.edited && (g->options.show_cell_markers ||
-                                    !strcmp(role, "grid.active"))
-                       ? 2
-                       : 0,
+      int cue = !strcmp(role, "grid.active") && mark_current && (span->width > 1 || !state.edited);
+      int padding = min(g->options.padding, max(0, span->width - cue - !!state.edited) / 2),
+          marker = cue + (state.edited ? 2 : 0),
           room = max(0, span->width - 2 * padding - marker);
       size_t editor_start = 0;
       char *text = NULL;
@@ -11992,19 +11988,22 @@ TuiResult tui_grid_draw(TuiGrid *g, TuiCanvas *canvas, TuiRect r, int focused,
       Buffer b = {0};
       for (int k = 0; k < padding; k++)
         append(&b, " ");
-      if (marker)
-        append(&b, "* ");
+      if (cue) append(&b, ">");
+      if (state.edited) append(&b, "* ");
       append(&b, text);
       free(text);
       int used = tui_cells(grid_string(b.s));
       for (int k = used; k < span->width; k++)
         append(&b, " ");
-      result = b.failed ? TUI_NOMEM
-                        : tui_canvas_write(child, span->x, y, grid_string(b.s),
-                                           role, 0, span->width);
+      if (b.failed)
+        result = TUI_NOMEM;
+      else if (!strcmp(role, "grid.current-row"))
+        result = tui_canvas_write_style(child, span->x, y, grid_string(b.s), &current_row_style, span->width);
+      else
+        result = tui_canvas_write(child, span->x, y, grid_string(b.s), role, 0, span->width);
       free(b.s);
       if (result == TUI_OK && draft == TUI_GRID_ROW_DELETED && g->dim_deletes &&
-          !editing && !state.edited && (!strcmp(role, "body") || !strcmp(role, "surface")))
+          !editing && !state.edited && (!strcmp(role, "body") || !strcmp(role, "surface") || !strcmp(role, "grid.current-row")))
         for (int x = span->x; x < span->x + span->width; ++x)
           child->cells[(size_t)y * child->width + x].style.dim = 1;
       if (result == TUI_OK && editing && !g->edit.pending &&
@@ -12293,7 +12292,7 @@ static TuiGridEvent grid_edit_pointer(TuiGrid *g, const char *action, int x,
   TuiGridCellInfo info = {0};
   int c = grid_column_index(g, hit.span->id);
   result = grid_info(g, &hit.row, (size_t)c, &info);
-  int extra = info.state.edited && g->options.show_cell_markers ? 2 : 0,
+  int extra = info.state.edited ? 2 : 0,
       pad = g->options.padding + extra,
       room = hit.span->width - 2 * g->options.padding - extra;
   grid_info_clear(&info);
@@ -13513,7 +13512,7 @@ static TuiResult drag_pointer(TuiDragState *d, const void *m, int tree,
           id = t->nodes[i].id;
           break;
         }
-    } else if (p.y == 0)
+    } else if (p.y == tab_title_row(p.height))
       for (i = 0; i < l->tab_count; i++) {
         const TuiTabCell *c = &l->tab_cells[i];
         if (p.x >= c->start && p.x < c->start + c->width && !c->disabled) {
@@ -13562,7 +13561,7 @@ static TuiResult drag_pointer(TuiDragState *d, const void *m, int tree,
   if (max(abs(p.x - d->down_x), abs(p.y - d->down_y)) >= threshold)
     d->phase = 2;
   if (d->phase == 2) {
-    if (!tree && o && o->auto_scroll && !strcmp(p.action, "move")) {
+    if (!tree && p.y == tab_title_row(p.height) && o && o->auto_scroll && !strcmp(p.action, "move")) {
       const TuiTabs *t = m;
       if (p.x <= 0)
         d->first = max(0, d->first - 1);
@@ -13593,7 +13592,7 @@ static TuiResult drag_pointer(TuiDragState *d, const void *m, int tree,
                                                       : "after";
             break;
           }
-    } else if (p.x >= 0 && p.x < p.width && p.y == 0)
+    } else if (p.x >= 0 && p.x < p.width && p.y == tab_title_row(p.height))
       for (i = 0; i < l->tab_count; i++) {
         const TuiTabCell *c = &l->tab_cells[i];
         if (p.x >= c->start && p.x < c->start + c->width) {
@@ -13707,7 +13706,7 @@ static TuiResult drag_draw(TuiDragState *d, void *m, int tree, TuiCanvas *c,
     TuiTabs *t = l->tabs;
     result = tabs_draw_rail(t,child,(TuiRect){0,0,r.width,r.height},
                             l->tab_cells,l->tab_count,focused,ascii);
-    my = r.height >= 3;
+    my = tab_title_row(r.height);
     mx = max(0, min(r.width - 1, d->pointer.x));
     for (i = 0; i < l->tab_count; i++) {
       const TuiTabCell *v = &l->tab_cells[i];

@@ -348,12 +348,20 @@ func (t *Tabs) DragLayout(s *TabState, d *DragState, width int) TabLayout {
 	return out
 }
 
+func tabTitleRow(height int) int {
+	if height >= 3 {
+		return 1
+	}
+	return 0
+}
+
 // Drag accepts down/move/up/cancel in inner-viewport cell coordinates. Capture
 // all move/up events after down, including outside coordinates. Up rechecks policy.
 func (t *Tabs) Drag(s *TabState, d *DragState, p DragPointer, o DragOptions, allow func(DropRequest) bool) *DropRequest {
+	onTitleRow := p.Y == tabTitleRow(p.Height)
 	if p.Action == "down" {
 		d.Cancel()
-		if p.X < 0 || p.X >= p.Width || p.Y != 0 || p.Height < 1 {
+		if p.X < 0 || p.X >= p.Width || !onTitleRow || p.Height < 1 {
 			return nil
 		}
 		layout := t.Layout(s, p.Width)
@@ -376,7 +384,7 @@ func (t *Tabs) Drag(s *TabState, d *DragState, p DragPointer, o DragOptions, all
 		return nil
 	}
 	if d.Phase == "dragging" {
-		if o.AutoScroll && p.Action == "move" {
+		if onTitleRow && o.AutoScroll && p.Action == "move" {
 			if p.X <= 0 {
 				d.first = max(0, d.first-1)
 			} else if p.X >= p.Width-1 {
@@ -385,7 +393,7 @@ func (t *Tabs) Drag(s *TabState, d *DragState, p DragPointer, o DragOptions, all
 		}
 		r := DropRequest{SourceID: d.SourceID, Revision: d.revision}
 		err := fmt.Errorf("outside")
-		if p.X >= 0 && p.X < p.Width && p.Y == 0 {
+		if p.X >= 0 && p.X < p.Width && onTitleRow {
 			layout := t.DragLayout(s, d, p.Width)
 			for _, c := range layout.Cells {
 				if p.X >= c.Start && p.X < c.Start+c.Width {

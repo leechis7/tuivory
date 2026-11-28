@@ -22,7 +22,7 @@ python3 tools/check_palette.py design/themes/lazyora-candidate.csv
 
 일반 텍스트 4.5:1, 포커스 경계 3:1은 내부 설계 참고 목표입니다. CSV에서는 역할별 target을 명시하며, 검사 통과가 화면 전체의 접근성 인증을 의미하지 않습니다. 레이어 합성·커서·문자 폭·Dim·반전·동작은 별도 확인해야 합니다.
 
-[공통 JSON 토큰 초안](../tokens/README.md)은 이 CSV에서 생성하며 Go·Python·Node.js·Rust가 함께 읽습니다. Go에는 토큰 로더와 tcell 스타일 어댑터, Rust에는 코어와 선택적 Ratatui 어댑터가 있습니다. DTCG 확장 호환성은 아직 제공하지 않습니다. 실제 컴포넌트 지원 범위는 [컴포넌트 목록](../../docs/README.md)을 참고하세요. CSV와 초안 JSON을 향후 API 호환성 보장으로 해석하지 마세요.
+이 CSV에서 [공통 JSON](../tokens/README.md)을 생성합니다. 각 SDK는 이를 기반으로 패키지에 포함된 팔레트 데이터를 사용합니다. 이 초안 형식은 DTCG 호환성이나 공개 API 안정성을 보장하지 않습니다. [컴포넌트 지원 범위](../../docs/components.md)
 
 원본 역할의 배경과 실제 컴포넌트 바탕은 구분합니다. 평문에 raw 역할의 배경을 그대로 덮지 않으며, 실제 표면 위 전경 대비도 확인합니다. 입력·선택·수정·사용자 배경은 보존합니다. [표면 규칙](../surfaces.md).
 

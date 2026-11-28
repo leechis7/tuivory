@@ -10,12 +10,15 @@ tuivory/
 ├── docs/         Usage, API, examples and validation records (evidence/)
 ├── go/           Go module, public API, internals and source examples
 ├── rust/         Rust crate, renderer and source examples
-├── python/       Python reference examples
-├── javascript/   JavaScript reference examples
+├── python/       Python package and source examples
+├── javascript/   TypeScript sources, JavaScript package and examples
+├── c/            C11 SDK and examples
+├── cpp/          C++17 header SDK and examples
+├── java/         Java library and examples
 ├── shell/        Shell reference examples
 ├── tools/        Build, generation and validation tools
 ├── tests/        Shared tooling tests
-├── bin/          Unified host executables only (go/, rust/)
+├── bin/          Requested host sample executables by language
 └── .cache/       Temporary builds, checks, release archives and old worktrees (ignored)
 ```
 
@@ -23,11 +26,11 @@ The 0.9.1 TVR-28 layout moves root `evidence/` into `docs/evidence/` and merges 
 
 [Local layout validation](evidence/layout-results.json) covers host static builds, source entrypoints, API references, tool tests, document links and terminal interaction. This is the pre-release implementation snapshot; final publication checks are in the [0.10.0 release](https://github.com/leechis7/tuivory/releases/tag/go/v0.10.0) manifest.
 
-Go and Rust provide shared component models, tokens/styles and tview/Ratatui renderers. Rust core requires 1.85+, while the Ratatui adapter/interactive examples require 1.88+. Models calculate internal state, selection, scrolling and requests. Hosts connect terminals, event loops, screen composition, global focus and business actions. [Boundary](component-boundary.en.md). Other languages currently provide token-reading/reference examples, with missing UI-package scope stated in their READMEs; they are not required to call Go.
+Go and Rust provide shared component models, tokens/styles and tview/Ratatui renderers. Rust core requires 1.85+, while the Ratatui adapter/interactive examples require 1.88+. Models calculate internal state, selection, scrolling and requests. Hosts connect terminals, event loops, screen composition, global focus and business actions. [Boundary](component-boundary.en.md).
 
 ## Shared data and distribution assets
 
-Shared candidate data is `design/tokens/candidate.json`, sourced from `design/themes/lazyora-candidate.csv`. Python and JavaScript read the shared JSON.
+Shared candidate data is `design/tokens/candidate.json`, sourced from `design/themes/lazyora-candidate.csv`.
 
 Go embed cannot include files outside the module. The exporter therefore writes identical JSON to `go/internal/tokens/candidate.json`. Rust also embeds the same JSON at `rust/src/data/candidate.json` with `include_str!`; Cargo.toml and Rust source stay in rust/. Both copies are generated distribution assets, not additional sources; do not edit it manually. Checks compare it byte for byte. Downloading only the Go module requires neither repository-root data nor a generation step.
 
@@ -56,9 +59,9 @@ The first Go release is `v0.0.1`, tagged `go/v0.0.1`. [Go guide](go-package.en.m
 
 The Rust check copies only rust/, verifies a Cargo package, and runs an external path-dependent project without shared source data or a Go checkout. See [Rust scope and API](../rust/README.en.md).
 
-## Further implementations
+## Independent packages
 
-Maintain Go usability and validate LazyOra integration, then extend APIs, distribution, and UI templates for Python, JavaScript, and Shell through separate work items. [Shared specification](../design/README.en.md) · [Examples](examples.en.md) · [Roadmap](roadmap.en.md)
+Python, TypeScript/JavaScript, C, C++ and Java each implement their own models, drawing and input handling. TypeScript produces JavaScript and declarations for the npm package. Build-time tools export the shared palettes into each package. [Language packages](languages.en.md) · [Installation](installation.en.md)
 
 The new shared component API is documented in the [Go/Rust Tree guide](tree.en.md). This candidate-palette implementation is separate from the existing Go-derived styles and stock `Styler.Tree`, and is included in v0.1.0. The [TVR-7 audit](component-audit.en.md) distinguishes state/controls, host responsibilities, and remaining phases.
 
@@ -68,6 +71,6 @@ The [tabs, panels, splitters, status, and breadcrumbs guide](workspace.en.md) do
 
 ## Distribution boundary
 
-Go, Rust and future executables are distributed statically; libraries must not add mandatory native dependencies that prevent hosts from linking statically. Shared assets are embedded in each module. Distinguish interpreter-based references from standalone distributions. [Static distribution policy and checks](static-build.en.md)
+Go, Rust, C and C++ support static host linking. Python, TypeScript/JavaScript and Java use their language runtimes. Shell provides a reference example. [Static distribution](static-build.en.md)
 
 Workspace examples allow host-selected split axis, focus order and quit keys. [Composition examples](component-boundary.en.md#same-components-different-host-policy).

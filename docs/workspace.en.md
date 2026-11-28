@@ -2,7 +2,7 @@
 
 [한국어 (default)](workspace.md) · **English**
 
-Following TVR-7's [Tree](tree.en.md), Go/tview and Rust/Ratatui provide shared workspace components. Hosts own data, focus, execution, close approval, and terminal I/O. No queries, SQL execution, or JDBC are included. These APIs are included in v0.1.0; CI evidence and real integration are tracked separately.
+All seven SDKs provide tabs, panels, splitters, breadcrumbs and status lines. The host owns data, focus order between components, activation and close approval. This page shows Go and Rust integration. See the [workspace APIs](language-workspace.en.md) for the other languages.
 
 ## Tabs
 
@@ -16,7 +16,7 @@ Following TVR-7's [Tree](tree.en.md), Go/tview and Rust/Ratatui provide shared w
 | Overflow | Keep focused tab visible; `<`/`>` edges and wheel navigate previous/next |
 | Presentation | Outlined tabs, an open lower edge on the active tab, navigation `>`, input-focus underline, edited `*`, close `x`, dimmed disabled tabs |
 
-Use **one row by default**, with side borders and no separate divider. Use **three rows** when the app explicitly wants a top outline and an open edge connecting the active tab to its content. A host that already allocates two rows still gets the bottom rule. Every height keeps the active background and keyboard focus cue distinct. For three rows, only the middle title row accepts clicks or drag initiation.
+Use **one row by default**, with side borders and no separate divider. Use **three rows** when the app explicitly wants a top outline and an open edge connecting the active tab to its content. A host that already allocates two rows still gets the bottom rule. Every height keeps the active background and keyboard focus cue distinct. The title occupies the first row at heights one and two, and the second row at heights three and above. Clicks, drag starts, drops and drag-edge scrolling use that row.
 
 ![Default one-row tabs](images/tab-compact-dark-en.png)
 
@@ -53,7 +53,7 @@ Roles use candidate-token names directly. Prefixes warning/error `!`, edited `*`
 
 ## Imports and examples
 
-Go external projects install `github.com/leechis7/tuivory/go@v0.6.0` or use a replace directive for a local checkout. All APIs use the single `github.com/leechis7/tuivory/go` import. Resolve the candidate palette with `CandidateTokens → Palette → Resolve` and pass it to views. This does not claim equality with the complete LazyOra-derived Go styler.
+Follow the [installation instructions](installation.en.md) for the published Go module or use a replace directive pointing to the checkout’s `go/` directory. All APIs use the single `github.com/leechis7/tuivory/go` import. Resolve the candidate palette with `CandidateTokens → Palette → Resolve` and pass it to views. This does not claim equality with the complete LazyOra-derived Go styler.
 
 ```go
 tabs, err := tuivory.NewTabs([]tuivory.TabItem{
@@ -111,7 +111,7 @@ python3 tools/smoke_workspace.py /path/to/go-workspace
 python3 tools/smoke_workspace.py /path/to/rust-workspace
 ```
 
-Local checks include bilingual PTY startup/exit/restoration and an English integrated input scenario: edited-close guard, keys, divider dragging, and narrow/expanded reflow. Distinguish these from GitHub CI results, remote terminals, and actual LazyOra/LazyBeaver integration. The epic stays open as requested; implementation is distributed in v0.1.0.
+Local checks include bilingual PTY startup/exit/restoration and an English integrated input scenario: edited-close guard, keys, divider dragging, and narrow/expanded reflow. Distinguish these from GitHub CI results, remote terminals, and actual LazyOra/LazyBeaver integration.
 
 Go `PanelView` automatically uses the [shared wide-glyph repair](overlay-drawing.en.md). External cards and shadows use the public wrapper and DimRegion.
 
