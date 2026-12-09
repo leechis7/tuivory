@@ -42,6 +42,14 @@ pub struct MenuBarLayout {
     pub previous: bool,
     pub next: bool,
 }
+/// Menu popup border, independent of selection and host focus.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MenuPopupBorder {
+    #[default]
+    Single,
+    Double,
+}
+
 pub struct Menu {
     items: Vec<MenuItem>,
     index: BTreeMap<String, usize>,
@@ -53,7 +61,7 @@ pub struct Menu {
     top: BTreeMap<String, usize>,
     caller: String,
     bar: String,
-    bar_first: usize,
+    pub popup_border: MenuPopupBorder,
     pub back_label: String,
     pub empty_label: String,
 }
@@ -107,14 +115,86 @@ fn validate(items: &[MenuItem]) -> Result<MenuData, Error> {
     }
     Ok((index, children))
 }
-fn label(i: &MenuItem) -> String {
-    if i.mnemonic.is_empty() {
-        i.label.clone()
+fn mnemonic_index(item: &MenuItem) -> Option<usize> {
+    if item.label.is_ascii() && !item.mnemonic.is_empty() {
+        item.label
+            .to_ascii_lowercase()
+            .find(&item.mnemonic.to_ascii_lowercase())
     } else {
-        format!("{} ({})", i.label, i.mnemonic.to_ascii_uppercase())
+        None
     }
 }
+fn label(i: &MenuItem) -> String {
+    if i.mnemonic.is_empty() || mnemonic_index(i).is_some() {
+        i.label.clone()
+    } else {
+        format!("{}({})", i.label, i.mnemonic.to_ascii_uppercase())
+    }
+}
+fn row_prefix(item: &MenuItem, focused: bool, ascii: bool) -> String {
+    let mut text = if focused { "> " } else { "  " }.to_string();
+    let icon = if ascii && item.ascii_icon.is_empty() && !item.icon.is_empty() {
+        "*"
+    } else if ascii {
+        &item.ascii_icon
+    } else {
+        &item.icon
+    };
+    if !icon.is_empty() {
+        text.push_str(icon);
+        text.push(' ');
+    }
+    if item.id == "@back" {
+        text.push_str("< ");
+    }
+    text
+}
+fn row_text(item: &MenuItem, focused: bool, ascii: bool) -> String {
+    let mut text = row_prefix(item, focused, ascii);
+    text.push_str(&label(item));
+    if !item.secondary.is_empty() {
+        text.push_str("  ");
+        text.push_str(&item.secondary);
+    }
+    clean(&text)
+}
 impl Menu {
+    #[cfg(feature = "ratatui")]
+    pub(crate) fn mnemonic_span(
+        &self,
+        id: &str,
+        span: &ComponentSpan,
+        prefix: usize,
+    ) -> Option<ComponentSpan> {
+        let item = &self.items[*self.index.get(id)?];
+        if item.disabled {
+            return None;
+        }
+        let index = mnemonic_index(item)?;
+        let at = prefix + index;
+        let glyph = &item.label[index..index + 1];
+        (at < span.width && cells(&span.text) > at && clip(&span.text, at + 1).ends_with(glyph))
+            .then(|| ComponentSpan {
+                start: span.start + at,
+                width: 1,
+                text: glyph.into(),
+                role: format!("menu.mnemonic:{}", span.role),
+                focused: false,
+            })
+    }
+    #[cfg(feature = "ratatui")]
+    pub(crate) fn row_mnemonic_span(
+        &self,
+        row: &ComponentLine,
+        ascii: bool,
+    ) -> Option<ComponentSpan> {
+        let item = &self.items[*self.index.get(&row.id)?];
+        self.mnemonic_span(
+            &row.id,
+            row.spans.first()?,
+            cells(&row_prefix(item, row.focused, ascii)),
+        )
+    }
     pub fn new(items: Vec<MenuItem>) -> Result<Self, Error> {
         let mut m = Self {
             items: vec![],
@@ -127,7 +207,7 @@ impl Menu {
             top: BTreeMap::new(),
             caller: String::new(),
             bar: String::new(),
-            bar_first: 0,
+            popup_border: MenuPopupBorder::default(),
             back_label: "Back".into(),
             empty_label: "(empty)".into(),
         };
@@ -474,17 +554,26 @@ impl Menu {
     }
     pub fn content_size(&self) -> (usize, usize) {
         let rows = self.rows();
-        let mut w = 12;
-        for i in &rows {
-            w = w.max(
-                cells(&clean(&label(i)))
-                    + cells(&clean(&i.secondary))
-                    + cells(&clean(&i.shortcut))
-                    + cells(&clean(&i.icon))
-                    + 8,
-            )
+        if rows.is_empty() {
+            return (cells(&clean(&self.empty_label)).clamp(12, 4096), 1);
         }
-        (w.min(4096), rows.len().max(1))
+        let width = rows
+            .iter()
+            .filter(|i| !i.separator)
+            .map(|i| {
+                let body = cells(&row_text(i, false, false)).max(cells(&row_text(i, false, true)));
+                let shortcut = cells(&clean(&i.shortcut));
+                body + usize::from(shortcut > 0)
+                    + shortcut
+                    + if self.children.contains_key(&i.id) {
+                        2
+                    } else {
+                        0
+                    }
+            })
+            .max()
+            .unwrap_or(0);
+        (width.clamp(12, 4096), rows.len())
     }
     pub fn layout(&mut self, width: usize, height: usize, ascii: bool) -> Vec<ComponentLine> {
         if !self.opened || width == 0 || height == 0 {
@@ -497,7 +586,7 @@ impl Menu {
         if rows.is_empty() {
             return vec![ComponentLine {
                 text: cell_text(&self.empty_label, width),
-                role: "hint".into(),
+                role: "menu.surface".into(),
                 ..Default::default()
             }];
         }
@@ -518,48 +607,28 @@ impl Menu {
                 if i.separator {
                     return ComponentLine {
                         text: if ascii { "-" } else { "─" }.repeat(width),
-                        role: "hint".into(),
+                        role: "menu.surface".into(),
                         value: "@separator".into(),
                         ..Default::default()
                     };
                 }
                 let focused = i.id == self.focused_id();
                 let role = if i.disabled {
-                    "disabled"
+                    "menu.disabled"
                 } else if focused {
-                    "selection"
+                    "menu.selection"
                 } else {
-                    "surface"
+                    "menu.surface"
                 };
-                let mut prefix = if focused { "> " } else { "  " }.to_string();
-                let icon = if ascii {
-                    if i.ascii_icon.is_empty() && !i.icon.is_empty() {
-                        "*"
-                    } else {
-                        &i.ascii_icon
-                    }
-                } else {
-                    &i.icon
-                };
-                if !icon.is_empty() {
-                    prefix.push_str(icon);
-                    prefix.push(' ')
-                }
-                let mut text = if i.id == "@back" {
-                    format!("{prefix}< {}", i.label)
-                } else {
-                    format!("{prefix}{}", label(i))
-                };
-                if !i.secondary.is_empty() {
-                    text.push_str(&format!("  {}", i.secondary))
-                }
-                let suffix = if !self.child_ids(&i.id).is_empty() {
+                let text = row_text(i, focused, ascii);
+                let suffix = if self.children.contains_key(&i.id) {
                     if ascii { " >" } else { " ›" }
                 } else {
                     ""
                 };
                 let shortcut = clean(&i.shortcut);
-                let reserve = (width / 3).min(cells(&shortcut));
+                let available = width.saturating_sub(cells(&text) + cells(suffix) + 1);
+                let reserve = available.max(width / 3).min(cells(&shortcut));
                 let tail = if reserve > 0 {
                     format!(" {}{suffix}", clip(&shortcut, reserve))
                 } else {
@@ -578,7 +647,7 @@ impl Menu {
                         start: width - tw,
                         width: tw,
                         text: clip(&tail, tw),
-                        role: if role == "surface" { "hint" } else { role }.into(),
+                        role: role.into(),
                         focused,
                     });
                 }
@@ -598,41 +667,41 @@ impl Menu {
         if width < 3 {
             return out;
         }
-        let ids = self.child_ids("");
+        let ids: Vec<_> = self
+            .child_ids("")
+            .into_iter()
+            .filter(|id| !self.items[self.index[id]].separator)
+            .collect();
         if ids.is_empty() {
             return out;
         }
         let target = ids.iter().position(|id| id == &self.bar).unwrap_or(0);
-        self.bar_first = self.bar_first.min(target);
         let size = |n: usize| (cells(&clean(&label(&self.items[self.index[&ids[n]]]))) + 2).min(24);
-        while self.bar_first < target
-            && (self.bar_first..=target).map(size).sum::<usize>() > width - 2
-        {
-            self.bar_first += 1;
-        }
-        while self.bar_first > 0
-            && (self.bar_first - 1..=target).map(size).sum::<usize>() <= width - 2
-        {
-            self.bar_first -= 1;
+        let mut first = target;
+        let mut used = size(target);
+        while first > 0 {
+            let previous = size(first - 1);
+            if used + previous > width - 2 {
+                break;
+            }
+            used += previous;
+            first -= 1;
         }
         let mut x = 1;
-        let mut last = self.bar_first;
-        for (n, id) in ids.iter().enumerate().skip(self.bar_first) {
+        let mut last = first;
+        for (n, id) in ids.iter().enumerate().skip(first) {
             if x >= width - 1 {
                 break;
             }
             let i = &self.items[self.index[id]];
-            if i.separator {
-                continue;
-            }
             let w = size(n).min(width - 1 - x);
             let focused = i.id == self.bar;
             let role = if i.disabled {
-                "disabled"
+                "menu.disabled"
             } else if focused {
-                "selection"
+                "menu.selection"
             } else {
-                "header"
+                "menu.surface"
             };
             out.cells.push(MenuBarCell {
                 id: i.id.clone(),
@@ -645,11 +714,35 @@ impl Menu {
             x += w;
             last = n + 1;
         }
-        out.previous = self.bar_first > 0;
+        out.previous = first > 0;
         out.next = last < ids.len();
         out
     }
+    /// Anchor a bar-opened popup to its visible root cell. Context and nested
+    /// context menus keep the source rectangle supplied by the host.
+    pub fn popup_anchor(&mut self, bar: CellRect, source: CellRect) -> CellRect {
+        if self.context || !self.opened || bar.height == 0 {
+            return source;
+        }
+        let layout = self.bar_layout(bar.width);
+        let Some(cell) = layout
+            .cells
+            .iter()
+            .find(|cell| self.path.first() == Some(&cell.id))
+        else {
+            return source;
+        };
+        CellRect {
+            x: bar.x.saturating_add(cell.start),
+            y: bar.y,
+            width: cell.width,
+            height: 1,
+        }
+    }
     pub fn bar_click(&mut self, x: usize, width: usize) -> Option<MenuEvent> {
+        if x >= width {
+            return None;
+        }
         let l = self.bar_layout(width);
         if x == 0 && l.previous {
             return self.handle_bar("previous", "");

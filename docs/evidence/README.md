@@ -2,6 +2,8 @@
 
 **한국어 (기본)** · [English](README.en.md)
 
+메뉴는 한영 UI·12개 팔레트·Unicode/ASCII를 조합해 7개 SDK에서 총 336가지 조건으로 출력과 입력을 검사했습니다. [TVR-38 검증 기록](tvr38-menu-results.json)
+
 계산·시뮬레이션·실제 단말 확인을 구분합니다. 미확인 항목은 ‘미확인’이라고 기록하며 실제 호스트명·계정·암호·업무 데이터 대신 합성 데이터를 사용합니다.
 
 TVR-28 폴더 정리로 이 기록은 루트 `evidence/`에서 `docs/evidence/`로 옮겼습니다. 기존 기록의 명령·해시·경로는 작성 당시 이력입니다. 로컬 `bin/validation/`, `bin/releases/`, `bin/worktrees/` 자료는 현재 같은 하위 경로의 `.cache/validation/`, `.cache/releases/`, `.cache/worktrees/`에 보관하며 Rust 빌드 출력은 `.cache/rust/`를 사용합니다. 현재 실행 방법은 [개발 안내](../development.md)와 [통합 예제](../examples.md)를 참고하세요.

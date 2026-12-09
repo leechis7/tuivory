@@ -239,13 +239,15 @@ def check(language,command,lang,theme,colors,ascii,demo="tree"):
             pattern='\\s*'.join(re.escape(ch)for ch in title if ch!=' ')
             top=next(y for y,row in enumerate(rows)if re.search(pattern,row))
             match=re.search(pattern,rows[top])
-            left=rows[top].rfind('+'if ascii else'┌',0,match.start())
-            right=rows[top].find('+'if ascii else'┐',match.end())
+            corners = ('+', '+', '+', '|') if ascii else (
+                ('╔', '╗', '╚', '║') if demo == 'context-menu' else ('┌', '┐', '└', '│'))
+            left = rows[top].rfind(corners[0], 0, match.start())
+            right = rows[top].find(corners[1], match.end())
             assert 1<=left<right<79,(language,'popup columns',rows[top])
-            bottom=next(y for y in range(top+1,len(rows))if rows[y][left:left+1]==('+'if ascii else'└'))
+            bottom=next(y for y in range(top+1,len(rows))if rows[y][left:left+1]==corners[2])
             assert bottom<23,(language,'popup escaped viewport')
             for y in range(top+1,bottom):
-                assert rows[y][left]==('|'if ascii else'│')and rows[y][right]==('|'if ascii else'│'),(language,'wide text damaged popup border',y,rows[y])
+                assert rows[y][left] == rows[y][right] == corners[3], (language, 'wide text damaged popup border', y, rows[y])
             send('cancel',b'\x1b')
         elif demo=='picker':
             drain(.25)

@@ -17,7 +17,7 @@ field, button/button.focus, selection, edited, header, editor, grid.*와 사용�
 
 그리드는 simple의 UseSurface=false와 data의 표면/강조 옵션을 유지합니다. Go NewGridView와 Rust GridWidget은 역할 배경 보존 경로를 사용합니다. 사용자가 모델 행을 직접 조합할 때에도 Go RowsView.PreserveBackgrounds 또는 Rust RowsWidget.preserve_backgrounds()로 명시적으로 선택할 수 있습니다. 알 수 없는 사용자 역할은 일반 평문으로 추정해 덮지 않습니다.
 
-테두리는 실제 패널 바탕 위에 그립니다. 현재 조작 영역의 이중선·비활성 단일선, 메뉴 단일선 예외는 [패널 규칙](../docs/workspace.md)을 따릅니다. 테두리와 본문 색상 연결을 이유로 앱의 전역 포커스 정책을 바꾸지 않습니다.
+테두리는 실제 패널 바탕 위에 그립니다. 현재 조작 영역의 이중선·비활성 단일선, 포커스와 독립적인 메뉴 테두리(기본 단일선, 선택 이중선)는 [패널 규칙](../docs/workspace.md)을 따릅니다. 테두리와 본문 색상 연결을 이유로 앱의 전역 포커스 정책을 바꾸지 않습니다.
 
 ## 전경 대비
 

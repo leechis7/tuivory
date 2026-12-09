@@ -36,20 +36,41 @@ func MenuKey(e *tcell.EventKey) (string, string) {
 	return "", ""
 }
 
-// MenuView uses selection cues without separate focus decoration.
-// NewPanelView renders a directly wrapped MenuView with a single border.
+// MenuBorder chooses the frame drawn by a PanelView around a MenuView.
+type MenuBorder uint8
+
+const (
+	MenuBorderSingle MenuBorder = iota
+	MenuBorderDouble
+)
+
+// MenuView uses selection cues independently of focus. Its enclosing
+// PanelView uses PopupBorder and preserves the ASCII fallback in either mode.
 type MenuView struct {
 	*RowsView
-	ASCII bool
+	ASCII       bool
+	PopupBorder MenuBorder
 }
 
 func NewMenuView(model *Menu, palette Palette, ascii bool, onEvent func(MenuEvent)) (*MenuView, error) {
 	height := 1
 	v := &MenuView{ASCII: ascii}
-	rows, e := NewRowsView(func(w, h int) []ComponentLine { height = h; return model.Layout(w, h, v.ASCII) }, palette)
+	rows, e := NewRowsView(func(w, h int) []ComponentLine {
+		height = h
+		lines := model.Layout(w, h, v.ASCII)
+		for n := range lines {
+			line := &lines[n]
+			if at, ok := model.index[line.ID]; ok && len(line.Spans) > 0 {
+				item := model.items[at]
+				line.Spans = appendMenuMnemonic(line.Spans, item, line.Spans[0],
+					gridTextWidth(menuRowPrefix(item, line.Focused, v.ASCII)))
+			}
+		}
+		return lines
+	}, palette)
 	v.RowsView = rows
 	if rows != nil {
-		rows.hideFocus = true
+		rows.menu = true
 	}
 	if e != nil {
 		return nil, e
@@ -74,18 +95,21 @@ func NewMenuView(model *Menu, palette Palette, ascii bool, onEvent func(MenuEven
 		case tview.MouseLeftDoubleClick:
 			return true, nil
 		case tview.MouseMove, tview.MouseLeftClick:
-			_, top, _, _ := v.GetInnerRect()
+			left, top, width, _ := v.GetInnerRect()
+			if x < left || x >= left+width {
+				return true, nil
+			}
 			at := y - top
 			if at >= 0 && at < len(v.visible) {
 				line := v.visible[at]
-				if line.Role == "disabled" {
+				if line.ID == "" || line.Role == "menu.disabled" {
 					return true, nil
 				}
 				if a == tview.MouseMove {
 					model.Focus(line.ID)
-				} else {
+				} else if event := model.Click(line.ID); event.Kind != "" {
 					focus(v)
-					emit(model.Click(line.ID))
+					emit(event)
 				}
 			}
 		default:
@@ -103,22 +127,23 @@ func NewMenuBarView(model *Menu, palette Palette, onEvent func(MenuEvent)) (*Row
 			return nil
 		}
 		l := model.BarLayout(w)
-		line := ComponentLine{Role: "header"}
+		line := ComponentLine{Role: "menu.surface"}
 		if l.Previous {
 			line.Text = "<"
 		}
 		for _, c := range l.Cells {
-			line.Spans = append(line.Spans, ComponentSpan{Start: c.Start, Width: c.Width, Text: c.Text, Role: c.Role, Focused: c.Focused})
+			span := ComponentSpan{Start: c.Start, Width: c.Width, Text: c.Text, Role: c.Role, Focused: c.Focused}
+			line.Spans = appendMenuMnemonic(append(line.Spans, span), model.items[model.index[c.ID]], span, 1)
 		}
 		if l.Next && w > 0 {
-			line.Spans = append(line.Spans, ComponentSpan{Start: w - 1, Width: 1, Text: ">", Role: "hint"})
+			line.Spans = append(line.Spans, ComponentSpan{Start: w - 1, Width: 1, Text: ">", Role: "menu.surface"})
 		}
 		return []ComponentLine{line}
 	}, palette)
 	if e != nil {
 		return nil, e
 	}
-	v.hideFocus = true
+	v.menu = true
 	emit := func(e MenuEvent) {
 		if onEvent != nil && e.Kind != "" {
 			onEvent(e)
@@ -146,7 +171,10 @@ func NewMenuBarView(model *Menu, palette Palette, onEvent func(MenuEvent)) (*Row
 		if a != tview.MouseLeftClick {
 			return false, nil
 		}
-		left, _, w, _ := v.GetInnerRect()
+		left, top, w, _ := v.GetInnerRect()
+		if y != top {
+			return false, nil
+		}
 		event := model.BarClick(x-left, w)
 		if event.Kind != "" {
 			focus(v)

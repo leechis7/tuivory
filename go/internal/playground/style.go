@@ -93,6 +93,8 @@ func (u *UI) apply() {
 				if role == "disabled" {
 					// Pair carries colors but cannot preserve the 8-color Dim cue.
 					style = styler.Styles.DisabledStyle()
+				} else if role == "menu.disabled" && pair.FG == p["menu.surface"].FG {
+					style = style.Bold(false).Dim(true)
 				}
 			}
 			u.tokens.SetCell(i+1, c, tview.NewTableCell(value).SetStyle(style).SetTransparency(false).SetMaxWidth(24))

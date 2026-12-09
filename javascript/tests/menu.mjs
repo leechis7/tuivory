@@ -33,6 +33,7 @@ assert.equal(m.setItems(changed).kind, "close");
 assert.equal(m.opened, false);
 for (const items of [
   [{ id: "@back" }],
+  [{ id: "unicode", mnemonic: "K" }],
   [
     { id: "a", parent: "b" },
     { id: "b", parent: "a" },
@@ -79,9 +80,7 @@ for (const theme of ["dark", "light", "blackwhite"])
     const c = new ui.Canvas(40, 12, new ui.Palette(theme, colors));
     m.draw(c, ui.rect(1, 1, 38, 10), false);
     assert.equal(c.cursor, null);
-    assert.ok(
-      c.data.every((row) => row.every((cell) => !cell.style.underline)),
-    );
+    assert.deepEqual(c.data.flat().filter(cell => cell.style.underline).map(cell => cell.text), ["R"]);
     assert.equal(m.clickId("off").kind, "");
   }
 console.log(
@@ -136,4 +135,76 @@ console.log(
   )[0];
   assert.equal(ui.cells(row.text), 8);
   assert.ok(row.text.endsWith("~"));
+}
+
+for (const theme of ["dark", "light", "blackwhite"])
+  for (const colors of ["8", "16", "256", "truecolor"]) {
+    const p = new ui.Palette(theme, colors);
+    const normal = p.style("menu.surface"), selected = p.style("menu.selection"), disabled = p.style("menu.disabled");
+    assert.notEqual(normal.background, p.style("surface").background);
+    assert.notEqual(normal.background, selected.background);
+    assert.equal(normal.background, disabled.background);
+    assert.notDeepEqual(normal, disabled);
+    for (const english of [false, true])
+      for (const ascii of [false, true]) {
+        const demo = new MenuDemo(english), menu = demo.menu;
+        const c = new ui.Canvas(72, 18, p), area = ui.rect(1, 0, 70, 17);
+        demo.draw(c, area, ascii);
+        const label = english ? "File" : "파일(F)";
+        assert.ok(c.lines()[0].includes(label));
+        assert.ok(!c.lines()[0].includes("File(F)"));
+        assert.equal(c.data[0][3].style.underline, english);
+        assert.equal(c.data[0][4].style.underline, false);
+        const [first, edit] = menu.barLayout(area.width).cells;
+        assert.equal(first.width, ui.cells(label) + 2);
+        assert.equal(first.start + first.width, edit.start);
+        assert.equal(menu.barClick(edit.start - 1, area.width).id, "file");
+        demo.pointer(area.x + edit.start, area.y, 0);
+        for (const width of [14, 70]) {
+          demo.draw(c, ui.rect(area.x, area.y, width, area.height), ascii);
+          const active = menu.barLayout(width).cells.find(cell => cell.focused);
+          assert.equal(demo.popup.x, Math.min(area.x + active.start, area.x + width - demo.popup.width));
+        }
+        assert.deepEqual(menu.path, ["edit"]);
+        menu.open("file", "editor");
+        for (const border of ["single", "double"]) {
+          assert.equal(menu.focus("new"), true);
+          c.write(0, 2, "界".repeat(15));
+          const content = menu.drawPopup(c, ui.rect(1, 2, 24, 9), "[x]가".repeat(12), 1, ascii, border);
+          assert.equal(c.data[2][1].text, ascii ? "+" : border === "double" ? "╔" : "┌");
+          assert.equal(c.data[2][24].text, ascii ? "+" : border === "double" ? "╗" : "┐");
+          for (const x of [0, 25]) assert.equal(c.data[2][x].text, " ");
+          assert.deepEqual(c.data[3][2].style, normal);
+          assert.deepEqual(c.data[content.y][content.x].style, selected);
+          assert.equal(c.data[content.y][content.x + 2].style.underline, english);
+          assert.deepEqual(c.data[content.y + 2][content.x].style, disabled);
+          assert.deepEqual(c.data[0][70].style, normal);
+          assert.equal(menu.click(0, 2).kind, "");
+          assert.equal(menu.handle("mnemonic", "r").kind, "open");
+          assert.equal(menu.path.at(-1), "recent");
+          menu.handle("back");
+        }
+        assert.equal(menu.close().returnId, "editor");
+        demo.sync();
+        assert.equal(demo.focus.focused, "editor");
+      }
+  }
+
+{
+  const label = "긴 파일 이름.long.txt", shortcut = "Ctrl+Alt+Shift+Enter then Ctrl+O";
+  const menu = new ui.Menu([
+    {id: "file", label: "파일", mnemonic: "f"},
+    {id: "open", label, parent: "file", mnemonic: "o", shortcut, icon: "界", ascii_icon: "[doc]", secondary: "설명"},
+  ]);
+  const bar = ui.rect(3, 1, 64, 1), source = ui.rect(22, 8, 1, 1);
+  menu.open("", "editor");
+  menu.handle("mnemonic", "f");
+  assert.deepEqual(menu.popupAnchor(bar, source), source);
+  const [width] = menu.contentSize();
+  assert.equal(width, ui.cells("  [doc] " + label + "(O)  설명 " + shortcut));
+  const row = menu.layout(width, 6, true).find(r => r.id === "open");
+  assert.ok(row.text.endsWith(shortcut));
+  assert.ok(row.text.includes(label + "(O)"));
+  menu.open("file", "editor");
+  assert.deepEqual(menu.popupAnchor(bar, source), ui.rect(4, 1, ui.cells(" 파일(F) "), 1));
 }

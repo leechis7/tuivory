@@ -223,25 +223,20 @@ impl App {
             );
         }
         if self.menu.opened() {
-            let mut anchor = CellRect {
-                x: 4,
-                y: 3,
-                width: 1,
-                height: 1,
-            };
-            let root = self.menu.path().first().cloned();
-            if let Some(root) = root {
-                for c in self.menu.bar_layout(width.into()).cells {
-                    if c.id == root {
-                        anchor = CellRect {
-                            x: c.start,
-                            y: 1,
-                            width: c.width,
-                            height: 1,
-                        }
-                    }
-                }
-            }
+            let anchor = self.menu.popup_anchor(
+                CellRect {
+                    x: 0,
+                    y: 1,
+                    width: width.into(),
+                    height: 1,
+                },
+                CellRect {
+                    x: 4,
+                    y: 3,
+                    width: 1,
+                    height: 1,
+                },
+            );
             let (w, h) = self.menu.content_size();
             let placement = popup_placement(
                 anchor,

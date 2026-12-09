@@ -367,7 +367,15 @@ TuiResult tui_menu_draw(TuiMenu *menu, TuiCanvas *canvas, TuiRect area,
 TuiResult tui_menu_draw_popup(TuiMenu *menu, TuiCanvas *canvas, TuiRect area,
                               const char *title, int padding, int ascii,
                               TuiRect *content);
+typedef enum { TUI_MENU_BORDER_SINGLE, TUI_MENU_BORDER_DOUBLE } TuiMenuBorder;
+TuiResult tui_menu_draw_popup_with_border(TuiMenu *menu, TuiCanvas *canvas,
+                                          TuiRect area, const char *title,
+                                          int padding, int ascii,
+                                          TuiMenuBorder border, TuiRect *content);
 TuiResult tui_menu_bar_layout(TuiMenu *menu, int width, TuiMenuBarLayout *out);
+/* Recomputes the bar layout, invalidating previously returned bar cells.
+ * Context menus retain their source through submenus and resizing. */
+TuiRect tui_menu_popup_anchor(TuiMenu *menu, TuiRect bar, TuiRect source);
 TuiMenuEvent tui_menu_bar_click(TuiMenu *menu, int x, int width);
 TuiResult tui_menu_draw_bar(TuiMenu *menu, TuiCanvas *canvas, TuiRect area);
 TuiRect tui_menu_placement(TuiRect anchor, TuiRect viewport, int width,

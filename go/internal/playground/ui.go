@@ -100,7 +100,7 @@ func New(app *tview.Application, terminal tcell.Screen, options Options) (*UI, e
 	}
 	u.buildComponents()
 	u.tokens = tview.NewTable().SetFixed(1, 0).SetSelectable(true, true).SetSeparator('│')
-	u.tokens.SetBorder(true).SetTitle(u.text(" 의미별 색상 · 19개 역할 ", " Semantic colors · 19 roles "))
+	u.tokens.SetBorder(true).SetTitle(fmt.Sprintf(u.text(" 의미별 색상 · %d개 역할 ", " Semantic colors · %d roles "), len(roleNames)))
 	u.guide = tview.NewTextView().SetText(u.text(guideText, guideTextEN)).SetWrap(true).SetWordWrap(true).SetScrollable(true)
 	u.guide.SetBorder(true).SetTitle(u.text(" 조작 안내 ", " Controls ")).SetBorderPadding(1, 1, 2, 2)
 	u.views.AddPage("components", u.component, true, true).AddPage("tokens", u.tokens, true, false).AddPage("guide", u.guide, true, false)
@@ -295,7 +295,7 @@ F2로 다크/라이트/흑백, F3로 자동/8/16/256/True Color를 전환합니�
 실제 단말은 더 적은 색으로 근사할 수 있습니다.
 
 3. 색상 토큰
-F6 또는 왼쪽 메뉴로 이동합니다. 16개 의미별 역할의 전경/배경을 비교하세요.
+F6 또는 왼쪽 메뉴로 이동합니다. 22개 의미별 역할의 전경/배경을 비교하세요.
 Go 스타일 팔레트로 표시하며 공통 토큰은 역할 표시 순서에 사용합니다.
 
 4. 조작

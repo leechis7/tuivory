@@ -74,11 +74,15 @@ Context roots do not open other main menus through left/right. Child levels incl
 
 `HandleBar / handle_bar` previous/next/left/right/first/last moves bar focus; activate/down/mnemonic emits open_request. `BarLayout / bar_layout` supplies cell ranges and overflow ends; `BarClick / bar_click` requests opening or overflow navigation. Hosts own actual input focus/global F10/Alt wiring. `MenuKey` translates only component-local arrows/Enter/Esc/mnemonics.
 
-Primary/secondary text, shortcuts and child indicators fit terminal cells. Long labels use `~`; shortcut width is limited. Cues include focus `>`, Back `<`, child `›` (ASCII `>`), separator `─` (ASCII `-`), and `*` when an icon lacks an ASCII alternative. ASCII mode does not translate Korean labels/original data. Control characters display as spaces; tag-looking text remains literal. Styles reuse surface/selection/disabled/header/hint roles.
+Primary/secondary text, shortcuts and child indicators fit terminal cells. Long labels use `~`; shortcut width is limited. Cues include focus `>`, Back `<`, child `›` (ASCII `>`), separator `─` (ASCII `-`), and `*` when an icon lacks an ASCII alternative. ASCII mode does not translate Korean labels/original data. Control characters display as spaces; tag-looking text remains literal. Korean labels use `파일(F)`. For ASCII labels, underline the first case-insensitive match, as in <u>F</u>ile. Append a parenthesized mnemonic when the label contains non-ASCII characters or has no match. Disabled items have no mnemonic underline. Keep padding between bar items and the separate right-aligned command shortcut column. Anchor a bar popup to the start cell of its item in the current layout and a context menu to the invoking cell.
 
 ## Popup and host boundary
 
-Menu popups always use a single border and no separate focus marker in the title. The current item uses selection background and `>`; the bar marks the open menu as active. Input focus does not add menu underlining. Input routing, background blocking and caller restoration remain. This visual change applies to 0.4.0; existing tags/assets are unchanged.
+Version 0.12.8 includes these menu changes in all seven SDKs. Through 0.12.7 menus use the earlier colors and single border. The new palettes use `menu.surface` for the bar, popup frame, padding and blank rows, `menu.selection` for the current item and `menu.disabled` for disabled items. When the disabled and normal foregrounds coincide, use the `Dim` attribute.
+
+The default border is single. Selecting double draws `╔═╗`, `║` and `╚═╝` independently of focus. Both settings use `+ - |` in ASCII. The selected row shows a selection background and `>`. In Go set `view.PopupBorder = tuivory.MenuBorderDouble`. For an application palette, `tuivory.MenuPalette(base, theme, profile)` supplies missing menu roles. In Rust set `menu.popup_border = tuivory::menu::MenuPopupBorder::Double`. See the [other five SDK APIs](language-menu.en.md) for their calls.
+
+Go `Menu.PopupAnchor(bar, source)` and Rust `Menu::popup_anchor(bar, source)` return the visible root item’s cells. Context popups, including nested levels, keep the original source rectangle. Recompute the anchor after resizing.
 
 `ContentSize / content_size` excludes border/padding. `MenuPlacement / menu_placement(anchor, viewport, width, height)` places below the host-chosen anchor, moves above when needed and clamps inside the viewport. Menus do not own screens, backdrops or DB state.
 
@@ -88,7 +92,7 @@ Hosts must block background key/paste/mouse events while open, choose outside-cl
 
 [Validation](evidence/menu.en.md) · [Shared navigation scenarios](../design/menu-cases.json)
 
-[Single-border menu follow-up validation](evidence/menu-single-border.en.md)
+[TVR-38 local verification](evidence/tvr38-menu-results.json) · [Single-border menu follow-up validation](evidence/menu-single-border.en.md)
 
 In 0.4.0, plain text follows the actual surface while explicit field/selection/edit backgrounds remain. See [surface/contrast design rules](../design/surfaces.en.md) and [fix evidence](evidence/background-fix.en.md).
 

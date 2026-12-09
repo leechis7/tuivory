@@ -18,6 +18,9 @@ dark-8,focus.border,7,0,#c0c0c0,#000000,11.542,3,none
 dark-8,grid.header,7,4,#c0c0c0,#000080,8.799,4.5,none
 dark-8,grid.active,7,4,#c0c0c0,#000080,8.799,4.5,none
 dark-8,grid.range,0,6,#000000,#008080,4.399,4.39,none
+dark-8,menu.surface,7,4,#c0c0c0,#000080,8.799,4.5,none
+dark-8,menu.selection,0,7,#000000,#c0c0c0,11.542,4.5,none
+dark-8,menu.disabled,7,4,#c0c0c0,#000080,8.799,2.0,none
 light-8,body,0,7,#000000,#c0c0c0,11.542,4.5,none
 light-8,surface,0,7,#000000,#c0c0c0,11.542,4.5,none
 light-8,hint,0,7,#000000,#c0c0c0,11.542,4.5,none
@@ -37,6 +40,9 @@ light-8,focus.border,4,7,#000080,#c0c0c0,8.799,3,none
 light-8,grid.header,7,4,#c0c0c0,#000080,8.799,4.5,none
 light-8,grid.active,7,4,#c0c0c0,#000080,8.799,4.5,none
 light-8,grid.range,0,6,#000000,#008080,4.399,4.39,none
+light-8,menu.surface,7,4,#c0c0c0,#000080,8.799,4.5,none
+light-8,menu.selection,0,7,#000000,#c0c0c0,11.542,4.5,none
+light-8,menu.disabled,7,4,#c0c0c0,#000080,8.799,2.0,none
 dark-16,body,7,0,#c0c0c0,#000000,11.542,4.5,none
 dark-16,surface,7,0,#c0c0c0,#000000,11.542,4.5,none
 dark-16,hint,7,0,#c0c0c0,#000000,11.542,4.5,none
@@ -56,6 +62,9 @@ dark-16,focus.border,15,0,#ffffff,#000000,21.0,3,none
 dark-16,grid.header,15,6,#ffffff,#008080,4.773,4.5,none
 dark-16,grid.active,0,14,#000000,#00ffff,16.748,4.5,none
 dark-16,grid.range,15,4,#ffffff,#000080,16.01,4.5,none
+dark-16,menu.surface,15,4,#ffffff,#000080,16.01,4.5,none
+dark-16,menu.selection,0,7,#000000,#c0c0c0,11.542,4.5,none
+dark-16,menu.disabled,8,4,#808080,#000080,4.054,2.0,none
 light-16,body,0,15,#000000,#ffffff,21.0,4.5,none
 light-16,surface,0,7,#000000,#c0c0c0,11.542,4.5,none
 light-16,hint,0,7,#000000,#c0c0c0,11.542,4.5,none
@@ -75,6 +84,9 @@ light-16,focus.border,4,7,#000080,#c0c0c0,8.799,3,none
 light-16,grid.header,15,6,#ffffff,#008080,4.773,4.5,none
 light-16,grid.active,0,14,#000000,#00ffff,16.748,4.5,none
 light-16,grid.range,15,4,#ffffff,#000080,16.01,4.5,none
+light-16,menu.surface,0,15,#000000,#ffffff,21.0,4.5,none
+light-16,menu.selection,15,4,#ffffff,#000080,16.01,4.5,none
+light-16,menu.disabled,8,15,#808080,#ffffff,3.949,2.0,none
 dark-256,body,252,236,#d0d0d0,#303030,8.557,4.5,none
 dark-256,surface,252,237,#d0d0d0,#3a3a3a,7.375,4.5,none
 dark-256,hint,250,237,#bcbcbc,#3a3a3a,5.989,4.5,none
@@ -94,6 +106,9 @@ dark-256,focus.border,117,237,#87d7ff,#3a3a3a,7.147,3,none
 dark-256,grid.header,255,60,#eeeeee,#5f5f87,5.211,4.5,none
 dark-256,grid.active,0,67,#000000,#5f87af,5.571,4.5,none
 dark-256,grid.range,255,24,#eeeeee,#005f87,6.06,4.5,none
+dark-256,menu.surface,255,24,#eeeeee,#005f87,6.06,4.5,none
+dark-256,menu.selection,16,117,#000000,#87d7ff,13.194,4.5,none
+dark-256,menu.disabled,250,24,#bcbcbc,#005f87,3.702,2.0,none
 light-256,body,235,255,#262626,#eeeeee,13.044,4.5,none
 light-256,surface,235,254,#262626,#e4e4e4,11.902,4.5,none
 light-256,hint,239,254,#4e4e4e,#e4e4e4,6.545,4.5,none
@@ -113,6 +128,9 @@ light-256,focus.border,25,254,#005faf,#e4e4e4,5.073,3,none
 light-256,grid.header,235,153,#262626,#afd7ff,10.080,4.5,none
 light-256,grid.active,0,110,#000000,#87afd7,9.143,4.5,none
 light-256,grid.range,231,24,#ffffff,#005f87,7.031,4.5,none
+light-256,menu.surface,17,153,#00005f,#afd7ff,12.003,4.5,none
+light-256,menu.selection,231,24,#ffffff,#005f87,7.031,4.5,none
+light-256,menu.disabled,240,153,#585858,#afd7ff,4.739,2.0,none
 dark-truecolor,body,#eceff4,#2e3440,#eceff4,#2e3440,10.836,4.5,none
 dark-truecolor,surface,#eceff4,#3b4252,#eceff4,#3b4252,8.73,4.5,none
 dark-truecolor,hint,#b3bfce,#3b4252,#b3bfce,#3b4252,5.395,4.5,none
@@ -132,6 +150,9 @@ dark-truecolor,focus.border,#88c0d0,#3b4252,#88c0d0,#3b4252,5.03,3,none
 dark-truecolor,grid.header,#f3f5f7,#344d67,#f3f5f7,#344d67,7.995,4.5,none
 dark-truecolor,grid.active,#000000,#52799f,#000000,#52799f,4.594,4.5,none
 dark-truecolor,grid.range,#ffffff,#005f87,#ffffff,#005f87,7.031,4.5,none
+dark-truecolor,menu.surface,#f5f9ff,#244b69,#f5f9ff,#244b69,8.697,4.5,none
+dark-truecolor,menu.selection,#11243a,#a6d9f5,#11243a,#a6d9f5,10.368,4.5,none
+dark-truecolor,menu.disabled,#a1b9cc,#244b69,#a1b9cc,#244b69,4.519,2.0,none
 light-truecolor,body,#202a36,#f3f5f7,#202a36,#f3f5f7,13.29,4.5,none
 light-truecolor,surface,#202a36,#e4eaf0,#202a36,#e4eaf0,11.983,4.5,none
 light-truecolor,hint,#485869,#e4eaf0,#485869,#e4eaf0,6.026,4.5,none
@@ -151,6 +172,9 @@ light-truecolor,focus.border,#005fcc,#e4eaf0,#005fcc,#e4eaf0,4.938,3,none
 light-truecolor,grid.header,#202a36,#c7dcef,#202a36,#c7dcef,10.314,4.5,none
 light-truecolor,grid.active,#000000,#92b7dc,#000000,#92b7dc,10.029,4.5,none
 light-truecolor,grid.range,#ffffff,#005f87,#ffffff,#005f87,7.031,4.5,none
+light-truecolor,menu.surface,#142938,#bdd9e9,#142938,#bdd9e9,10.16,4.5,none
+light-truecolor,menu.selection,#ffffff,#235578,#ffffff,#235578,7.948,4.5,none
+light-truecolor,menu.disabled,#526575,#bdd9e9,#526575,#bdd9e9,4.103,2.0,none
 blackwhite-8,body,7,0,#c0c0c0,#000000,11.542,4.5,none
 blackwhite-8,surface,7,0,#c0c0c0,#000000,11.542,4.5,none
 blackwhite-8,hint,7,0,#c0c0c0,#000000,11.542,4.5,none
@@ -170,6 +194,9 @@ blackwhite-8,focus.border,7,0,#c0c0c0,#000000,11.542,3,none
 blackwhite-8,grid.header,0,7,#000000,#c0c0c0,11.542,4.5,none
 blackwhite-8,grid.active,0,7,#000000,#c0c0c0,11.542,4.5,none
 blackwhite-8,grid.range,0,7,#000000,#c0c0c0,11.542,4.5,none
+blackwhite-8,menu.surface,0,7,#000000,#c0c0c0,11.542,4.5,none
+blackwhite-8,menu.selection,7,0,#c0c0c0,#000000,11.542,4.5,none
+blackwhite-8,menu.disabled,0,7,#000000,#c0c0c0,11.542,2.0,none
 blackwhite-16,body,7,0,#c0c0c0,#000000,11.542,4.5,none
 blackwhite-16,surface,7,0,#c0c0c0,#000000,11.542,4.5,none
 blackwhite-16,hint,7,0,#c0c0c0,#000000,11.542,4.5,none
@@ -189,6 +216,9 @@ blackwhite-16,focus.border,7,0,#c0c0c0,#000000,11.542,3,none
 blackwhite-16,grid.header,0,7,#000000,#c0c0c0,11.542,4.5,none
 blackwhite-16,grid.active,0,8,#000000,#808080,5.317,4.5,none
 blackwhite-16,grid.range,0,7,#000000,#c0c0c0,11.542,4.5,none
+blackwhite-16,menu.surface,0,7,#000000,#c0c0c0,11.542,4.5,none
+blackwhite-16,menu.selection,15,0,#ffffff,#000000,21.0,4.5,none
+blackwhite-16,menu.disabled,8,7,#808080,#c0c0c0,2.171,2.0,none
 blackwhite-256,body,7,0,#c0c0c0,#000000,11.542,4.5,none
 blackwhite-256,surface,7,0,#c0c0c0,#000000,11.542,4.5,none
 blackwhite-256,hint,7,0,#c0c0c0,#000000,11.542,4.5,none
@@ -208,6 +238,9 @@ blackwhite-256,focus.border,7,0,#c0c0c0,#000000,11.542,3,none
 blackwhite-256,grid.header,0,7,#000000,#c0c0c0,11.542,4.5,none
 blackwhite-256,grid.active,0,248,#000000,#a8a8a8,8.831,4.5,none
 blackwhite-256,grid.range,0,7,#000000,#c0c0c0,11.542,4.5,none
+blackwhite-256,menu.surface,255,239,#eeeeee,#4e4e4e,7.172,4.5,none
+blackwhite-256,menu.selection,16,252,#000000,#d0d0d0,13.615,4.5,none
+blackwhite-256,menu.disabled,248,239,#a8a8a8,#4e4e4e,3.499,2.0,none
 blackwhite-truecolor,body,7,0,#c0c0c0,#000000,11.542,4.5,none
 blackwhite-truecolor,surface,7,0,#c0c0c0,#000000,11.542,4.5,none
 blackwhite-truecolor,hint,7,0,#c0c0c0,#000000,11.542,4.5,none
@@ -227,3 +260,6 @@ blackwhite-truecolor,focus.border,7,0,#c0c0c0,#000000,11.542,3,none
 blackwhite-truecolor,grid.header,0,7,#000000,#c0c0c0,11.542,4.5,none
 blackwhite-truecolor,grid.active,#000000,#a8a8a8,#000000,#a8a8a8,8.831,4.5,none
 blackwhite-truecolor,grid.range,0,7,#000000,#c0c0c0,11.542,4.5,none
+blackwhite-truecolor,menu.surface,#f2f2f2,#454545,#f2f2f2,#454545,8.565,4.5,none
+blackwhite-truecolor,menu.selection,#141414,#d6d6d6,#141414,#d6d6d6,12.675,4.5,none
+blackwhite-truecolor,menu.disabled,#b0b0b0,#454545,#b0b0b0,#454545,4.421,2.0,none

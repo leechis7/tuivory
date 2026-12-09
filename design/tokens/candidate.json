@@ -19,7 +19,10 @@
     "focus.border",
     "grid.header",
     "grid.active",
-    "grid.range"
+    "grid.range",
+    "menu.surface",
+    "menu.selection",
+    "menu.disabled"
   ],
   "palettes": {
     "dark-8": {
@@ -154,6 +157,27 @@
         "background": "6",
         "referenceForeground": "#000000",
         "referenceBackground": "#008080",
+        "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "7",
+        "background": "4",
+        "referenceForeground": "#c0c0c0",
+        "referenceBackground": "#000080",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "0",
+        "background": "7",
+        "referenceForeground": "#000000",
+        "referenceBackground": "#c0c0c0",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "7",
+        "background": "4",
+        "referenceForeground": "#c0c0c0",
+        "referenceBackground": "#000080",
         "fontWeight": "none"
       }
     },
@@ -290,6 +314,27 @@
         "referenceForeground": "#000000",
         "referenceBackground": "#008080",
         "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "7",
+        "background": "4",
+        "referenceForeground": "#c0c0c0",
+        "referenceBackground": "#000080",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "0",
+        "background": "7",
+        "referenceForeground": "#000000",
+        "referenceBackground": "#c0c0c0",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "7",
+        "background": "4",
+        "referenceForeground": "#c0c0c0",
+        "referenceBackground": "#000080",
+        "fontWeight": "none"
       }
     },
     "dark-16": {
@@ -423,6 +468,27 @@
         "foreground": "15",
         "background": "4",
         "referenceForeground": "#ffffff",
+        "referenceBackground": "#000080",
+        "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "15",
+        "background": "4",
+        "referenceForeground": "#ffffff",
+        "referenceBackground": "#000080",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "0",
+        "background": "7",
+        "referenceForeground": "#000000",
+        "referenceBackground": "#c0c0c0",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "8",
+        "background": "4",
+        "referenceForeground": "#808080",
         "referenceBackground": "#000080",
         "fontWeight": "none"
       }
@@ -560,6 +626,27 @@
         "referenceForeground": "#ffffff",
         "referenceBackground": "#000080",
         "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "0",
+        "background": "15",
+        "referenceForeground": "#000000",
+        "referenceBackground": "#ffffff",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "15",
+        "background": "4",
+        "referenceForeground": "#ffffff",
+        "referenceBackground": "#000080",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "8",
+        "background": "15",
+        "referenceForeground": "#808080",
+        "referenceBackground": "#ffffff",
+        "fontWeight": "none"
       }
     },
     "dark-256": {
@@ -693,6 +780,27 @@
         "foreground": "255",
         "background": "24",
         "referenceForeground": "#eeeeee",
+        "referenceBackground": "#005f87",
+        "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "255",
+        "background": "24",
+        "referenceForeground": "#eeeeee",
+        "referenceBackground": "#005f87",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "16",
+        "background": "117",
+        "referenceForeground": "#000000",
+        "referenceBackground": "#87d7ff",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "250",
+        "background": "24",
+        "referenceForeground": "#bcbcbc",
         "referenceBackground": "#005f87",
         "fontWeight": "none"
       }
@@ -830,6 +938,27 @@
         "referenceForeground": "#ffffff",
         "referenceBackground": "#005f87",
         "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "17",
+        "background": "153",
+        "referenceForeground": "#00005f",
+        "referenceBackground": "#afd7ff",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "231",
+        "background": "24",
+        "referenceForeground": "#ffffff",
+        "referenceBackground": "#005f87",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "240",
+        "background": "153",
+        "referenceForeground": "#585858",
+        "referenceBackground": "#afd7ff",
+        "fontWeight": "none"
       }
     },
     "dark-truecolor": {
@@ -964,6 +1093,27 @@
         "background": "#005f87",
         "referenceForeground": "#ffffff",
         "referenceBackground": "#005f87",
+        "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "#f5f9ff",
+        "background": "#244b69",
+        "referenceForeground": "#f5f9ff",
+        "referenceBackground": "#244b69",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "#11243a",
+        "background": "#a6d9f5",
+        "referenceForeground": "#11243a",
+        "referenceBackground": "#a6d9f5",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "#a1b9cc",
+        "background": "#244b69",
+        "referenceForeground": "#a1b9cc",
+        "referenceBackground": "#244b69",
         "fontWeight": "none"
       }
     },
@@ -1100,6 +1250,27 @@
         "referenceForeground": "#ffffff",
         "referenceBackground": "#005f87",
         "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "#142938",
+        "background": "#bdd9e9",
+        "referenceForeground": "#142938",
+        "referenceBackground": "#bdd9e9",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "#ffffff",
+        "background": "#235578",
+        "referenceForeground": "#ffffff",
+        "referenceBackground": "#235578",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "#526575",
+        "background": "#bdd9e9",
+        "referenceForeground": "#526575",
+        "referenceBackground": "#bdd9e9",
+        "fontWeight": "none"
       }
     },
     "blackwhite-8": {
@@ -1230,6 +1401,27 @@
         "fontWeight": "none"
       },
       "grid.range": {
+        "foreground": "0",
+        "background": "7",
+        "referenceForeground": "#000000",
+        "referenceBackground": "#c0c0c0",
+        "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "0",
+        "background": "7",
+        "referenceForeground": "#000000",
+        "referenceBackground": "#c0c0c0",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "7",
+        "background": "0",
+        "referenceForeground": "#c0c0c0",
+        "referenceBackground": "#000000",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
         "foreground": "0",
         "background": "7",
         "referenceForeground": "#000000",
@@ -1370,6 +1562,27 @@
         "referenceForeground": "#000000",
         "referenceBackground": "#c0c0c0",
         "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "0",
+        "background": "7",
+        "referenceForeground": "#000000",
+        "referenceBackground": "#c0c0c0",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "15",
+        "background": "0",
+        "referenceForeground": "#ffffff",
+        "referenceBackground": "#000000",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "8",
+        "background": "7",
+        "referenceForeground": "#808080",
+        "referenceBackground": "#c0c0c0",
+        "fontWeight": "none"
       }
     },
     "blackwhite-256": {
@@ -1505,6 +1718,27 @@
         "referenceForeground": "#000000",
         "referenceBackground": "#c0c0c0",
         "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "255",
+        "background": "239",
+        "referenceForeground": "#eeeeee",
+        "referenceBackground": "#4e4e4e",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "16",
+        "background": "252",
+        "referenceForeground": "#000000",
+        "referenceBackground": "#d0d0d0",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "248",
+        "background": "239",
+        "referenceForeground": "#a8a8a8",
+        "referenceBackground": "#4e4e4e",
+        "fontWeight": "none"
       }
     },
     "blackwhite-truecolor": {
@@ -1639,6 +1873,27 @@
         "background": "7",
         "referenceForeground": "#000000",
         "referenceBackground": "#c0c0c0",
+        "fontWeight": "none"
+      },
+      "menu.surface": {
+        "foreground": "#f2f2f2",
+        "background": "#454545",
+        "referenceForeground": "#f2f2f2",
+        "referenceBackground": "#454545",
+        "fontWeight": "none"
+      },
+      "menu.selection": {
+        "foreground": "#141414",
+        "background": "#d6d6d6",
+        "referenceForeground": "#141414",
+        "referenceBackground": "#d6d6d6",
+        "fontWeight": "none"
+      },
+      "menu.disabled": {
+        "foreground": "#b0b0b0",
+        "background": "#454545",
+        "referenceForeground": "#b0b0b0",
+        "referenceBackground": "#454545",
         "fontWeight": "none"
       }
     }

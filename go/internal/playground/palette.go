@@ -38,6 +38,7 @@ func loadPalette(theme, profile string) (Palette, error) {
 	}
 	disabledFG, _, _ := s.DisabledStyle().Decompose()
 	return Palette{
+		"menu.surface": tokens["menu.surface"], "menu.selection": tokens["menu.selection"], "menu.disabled": tokens["menu.disabled"],
 		"grid.header": tokens["grid.header"], "grid.active": tokens["grid.active"], "grid.range": tokens["grid.range"],
 		"body": {FG: s.Text, BG: s.Background}, "surface": {FG: s.Text, BG: s.Surface},
 		"hint": {FG: s.Muted, BG: s.Surface}, "field": {FG: s.FieldText, BG: s.Field},

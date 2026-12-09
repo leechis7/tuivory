@@ -78,7 +78,7 @@ func componentStyle(palette Palette, role string) tcell.Style {
 	if !ok {
 		panic("component: missing role " + role)
 	}
-	return pair.Style()
+	return disabledCue(palette, role, pair.Style())
 }
 
 // ControlStyleOnSurface binds ordinary control text to a host-selected surface.
@@ -94,9 +94,13 @@ func ControlStyleOnSurface(palette Palette, state ControlState, focused bool, su
 
 // Keep a brightness cue when the palette has no distinct disabled foreground.
 func disabledCue(palette Palette, role string, style tcell.Style) tcell.Style {
-	if role == "disabled" {
+	if role == "disabled" || role == "menu.disabled" {
+		base := "body"
+		if role == "menu.disabled" {
+			base = "menu.surface"
+		}
 		fg, _, _ := style.Decompose()
-		if body, ok := palette["body"]; ok && fg == body.FG {
+		if body, ok := palette[base]; ok && fg == body.FG {
 			return style.Bold(false).Dim(true)
 		}
 	}

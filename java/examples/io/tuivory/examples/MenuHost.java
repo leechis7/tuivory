@@ -91,8 +91,10 @@ final class MenuHost {
     Rect at = anchor != null
         ? anchor
         : new Rect(area.x() + (context ? area.width() / 2 : 1), area.y() + (context ? 5 : 0), 1, 1);
-    if (context || anchor != null)
+    if (context || anchor != null) {
       c.write(at.x(), at.y(), "+", "warning", false, 1);
+    }
+    at = menu.popupAnchor(bar, at);
     if (menu.opened()) {
       int[] size = menu.contentSize();
       var options = new ShadowOptions(shadowMode());
@@ -104,7 +106,8 @@ final class MenuHost {
       var layout = new Shadow(options).draw(c, place.bounds(),
           child
           -> local[0] = menu.drawPopup(
-                 child, new Rect(0, 0, child.width, child.height), caption, 1, ascii),
+                 child, new Rect(0, 0, child.width, child.height), caption, 1, ascii,
+                 context && !shadowDemo ? MenuBorder.DOUBLE : MenuBorder.SINGLE),
           ascii);
       content = new Rect(layout.card().x() + local[0].x(), layout.card().y() + local[0].y(),
           local[0].width(), local[0].height());

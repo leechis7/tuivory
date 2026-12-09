@@ -1,0 +1,23 @@
+{
+  "issue": "TVR-38",
+  "baseline": "0.12.7",
+  "scope": ["Go", "Rust", "Python", "TypeScript/JavaScript", "C", "C++", "Java"],
+  "matrix_per_sdk": {
+    "ui_languages": ["ko", "en"],
+    "themes": ["dark", "light", "blackwhite"],
+    "color_profiles": ["8", "16", "256", "truecolor"],
+    "glyph_modes": ["Unicode", "ASCII"],
+    "combinations": 48,
+    "popup_border_settings": ["single (default)", "double"]
+  },
+  "local_checks": [
+    "Checked rendered menu roles, including blank cells, disabled input and selection, parenthesized Korean mnemonics and underlined matching English letters, full-width characters at both popup edges, clipping and ASCII borders. Used Go's output after Show(), Rust's TestBackend, and the five other SDKs' canvas or emitted terminal buffers.",
+    "Checked menu-bar item boundaries and popup anchoring, nested navigation, context source preservation, narrow layouts and restoration to the caller. Python and JavaScript also passed eight interactive PTY scenarios across the two examples.",
+    "Checked all 264 reference palette pairs, including menu contrast and achromatic blackwhite roles. Regenerated language assets from the shared palette source.",
+    "C passed ASan and UBSan. C and C++ static test drivers ran on the local Linux host. Java compiled with --release 17, -Xlint:all and -Werror.",
+    "Captured localized documentation images from the updated renderers, including 20 refreshed English images with one-letter underlines. The menu example in the five independent-language guides shows the default single border. The context-menu example shows the double border."
+  ],
+  "consumer_followup": "LORA-76 tracks the LazyOra dependency update and app-level checks after publication.",
+  "github_ci": "not run for this change",
+  "publication": "unreleased local worktree"
+}

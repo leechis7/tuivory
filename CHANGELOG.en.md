@@ -2,6 +2,10 @@
 
 [한국어 (default)](CHANGELOG.md) · **English**
 
+## 0.12.8
+
+- All seven SDKs give the menu bar and popups their own surface, selection and disabled styles. Korean mnemonics use `파일(F)`, and matching English letters are underlined as in <u>F</u>ile. Drawing, clicks and popup placement use terminal cell widths. Popups accept a focus-independent double border and default to single. [Menu API](docs/menus.en.md)
+
 ## 0.12.7
 
 - All seven SDKs distinguish the current row from the selected range. A `>` marks the current cell when its background matches the range. Row edits use the gutter, and individual edited cells keep their `*` in the simple preset.

@@ -166,7 +166,7 @@ class Menu:
             if i.id.startswith('@'):raise ValueError('reserved menu ID')
             if i.mnemonic:
                 key=i.mnemonic.lower()
-                if len(key)!=1 or not key.isascii() or not key.isalnum() or i.separator or (i.parent,key) in keys:raise ValueError('invalid/duplicate mnemonic')
+                if len(i.mnemonic)!=1 or not i.mnemonic.isascii() or not key.isalnum() or i.separator or (i.parent,key) in keys:raise ValueError('invalid/duplicate mnemonic')
                 keys.add((i.parent,key))
             children.setdefault(i.parent,[]).append(i.id)
         for i in items:
@@ -317,51 +317,90 @@ class Menu:
         return self.click_id(self._hits[y].id)
 
     @staticmethod
-    def _label(i):return i.label+(' ('+i.mnemonic.upper()+')' if i.mnemonic else '')
+    def _mnemonic_index(item):
+        return item.label.lower().find(item.mnemonic.lower()) if item.mnemonic and item.label.isascii() else -1
+
+    def _label(self, item):
+        suffix = '(' + item.mnemonic.upper() + ')' if item.mnemonic and self._mnemonic_index(item) < 0 else ''
+        return item.label + suffix
 
     def _rows(self):
         return ([MenuItem('@back',self.back_label),MenuItem('',separator=True)] if self._back_allowed() else [])+[self._by_id[id] for id in self._children.get(self._parent(),[])]
 
+    @staticmethod
+    def _row_prefix(item, selected, ascii):
+        icon = (item.ascii_icon or ('*' if item.icon else '')) if ascii else item.icon
+        prefix = ('> ' if selected else '  ') + (icon + ' ' if icon else '')
+        return prefix + ('< ' if item.id == '@back' else '')
+
+    def _row_text(self, item, selected, ascii):
+        return self._row_prefix(item, selected, ascii) + self._label(item) + ('  ' + item.secondary if item.secondary else '')
+
     def content_size(self):
-        rows=self._rows();width=12
-        for i in rows:width=max(width,cells(self._label(i))+cells(i.secondary)+cells(i.shortcut)+cells(i.icon)+8)
-        return min(width,4096),max(1,len(rows))
+        rows = self._rows()
+        width = 12 if rows else max(12, cells(self.empty_label))
+        for item in rows:
+            if item.separator:
+                continue
+            body = max(cells(self._row_text(item, False, ascii)) for ascii in (False, True))
+            shortcut = cells(item.shortcut)
+            width = max(width, body + (1 + shortcut if shortcut else 0) +
+                        (2 if self._children.get(item.id) else 0))
+        return min(width, 4096), max(1, len(rows))
 
     def layout(self,width,height,ascii=False):
         self._hits=[];self._width=max(0,min(width,65535));height=max(0,min(height,4096));width=self._width
         if not self.opened or not width or not height:return []
         self._reconcile();rows=self._rows()
-        if not rows:self._hits=[MenuRow('',clip(self.empty_label,width,True),'hint')];return self._hits
+        if not rows:self._hits=[MenuRow('',clip(self.empty_label,width,True),'menu.surface')];return self._hits
         at=next((n for n,i in enumerate(rows) if i.id==self.focused),0);p=self._parent();top=min(self._top.get(p,0),at)
         if at>=top+height:top=at-height+1
         top=min(top,max(0,len(rows)-height));self._top[p]=top
         for i in rows[top:top+height]:
-            if i.separator:self._hits.append(MenuRow('',('-' if ascii else '─')*width,'hint'));continue
-            current=i.id==self.focused;role='disabled' if i.disabled else 'selection' if current else 'surface'
-            icon=(i.ascii_icon or ('*' if i.icon else '')) if ascii else i.icon
-            prefix=('> ' if current else '  ')+(icon+' ' if icon else '')
-            text=prefix+('< '+i.label if i.id=='@back' else self._label(i))+('  '+i.secondary if i.secondary else '')
+            if i.separator:self._hits.append(MenuRow('',('-' if ascii else '─')*width,'menu.surface'));continue
+            current=i.id==self.focused;role='menu.disabled' if i.disabled else 'menu.selection' if current else 'menu.surface'
+            text=self._row_text(i,current,ascii)
             suffix=(' >' if ascii else ' ›') if self._children.get(i.id) else ''
-            shortcut=clean(i.shortcut);reserve=min(width//3,cells(shortcut));tail=(' '+clip(shortcut,reserve)+suffix) if reserve else suffix;tw=min(width,cells(tail))
+            shortcut=clean(i.shortcut)
+            available = width - cells(text) - cells(suffix) - 1
+            reserve = min(max(width // 3, available), cells(shortcut))
+            tail=(' '+clip(shortcut,reserve)+suffix) if reserve else suffix;tw=min(width,cells(tail))
             left=clip(text,width-tw,True);spans=[MenuSpan(0,width,left,role)]
-            if tw:spans.append(MenuSpan(width-tw,tw,clip(tail,tw),'hint' if role=='surface' else role))
+            if tw:spans.append(MenuSpan(width-tw,tw,clip(tail,tw),role))
             combined=left+' '*max(0,width-tw-cells(left))+clip(tail,tw)
             self._hits.append(MenuRow(i.id,combined,role,spans,current))
         return self._hits
 
+    def _draw_mnemonic(self, canvas, x, y, id, role, text, prefix_width):
+        item = self._by_id.get(id)
+        index = self._mnemonic_index(item) if item and not item.disabled else -1
+        if index >= 0:
+            offset = prefix_width + index
+            glyph = item.label[index]
+            if clip(text, offset + 1).endswith(glyph) and cells(text) > offset:
+                canvas.write(x + offset, y, glyph, role, focused=True, width=1)
+
     def draw(self,canvas,rect,*,ascii=False):
         if not self.opened:return
-        canvas.fill(rect,'surface')
+        canvas.fill(rect,'menu.surface')
         for y,row in enumerate(self.layout(rect.width,rect.height,ascii)):
             canvas.fill(Rect(rect.x,rect.y+y,rect.width,1),row.role)
             if not row.spans:canvas.write(rect.x,rect.y+y,row.text,row.role,width=rect.width,preserve_background=False)
-            for span in row.spans:canvas.write(rect.x+span.start,rect.y+y,span.text,span.role,width=span.width,preserve_background=False)
+            for span in row.spans:
+                canvas.write(rect.x+span.start,rect.y+y,span.text,span.role,width=span.width,preserve_background=False)
+            item = self._by_id.get(row.id)
+            if item and row.spans:
+                prefix_width = cells(self._row_prefix(item, row.focused, ascii))
+                self._draw_mnemonic(canvas, rect.x, rect.y+y, row.id, row.role, row.spans[0].text, prefix_width)
 
-    def draw_popup(self, canvas, rect, title='', *, padding=1, ascii=False):
+    def draw_popup(self, canvas, rect, title='', *, padding=1, ascii=False, border='single'):
         """Draw inside the host's rectangle; return the content hit-test rectangle."""
         if not self.opened:
             return Rect(rect.x, rect.y, 0, 0)
-        inner = canvas.panel(rect, title, False, ascii)
+        if border not in ('single', 'double'):
+            raise ValueError("menu border must be 'single' or 'double'")
+        inner = canvas._frame(rect, title, border == 'double', ascii,
+                              'menu.surface', canvas.palette.style('menu.surface'))
         padding = max(0, min(4096, int(padding)))
         px, py = min(padding, inner.width // 2), min(padding, inner.height // 2)
         content = Rect(inner.x + px, inner.y + py,
@@ -381,9 +420,17 @@ class Menu:
         x=1;last=self.bar_first
         for n,id in enumerate(ids[self.bar_first:],self.bar_first):
             if x>=width-1:break
-            i=self._by_id[id];w=min(size(n),width-1-x);current=id==self.bar;role='disabled' if i.disabled else 'selection' if current else 'header'
+            i=self._by_id[id];w=min(size(n),width-1-x);current=id==self.bar;role='menu.disabled' if i.disabled else 'menu.selection' if current else 'menu.surface'
             out.cells.append(MenuBarCell(id,clip(' '+self._label(i)+' ',w,True),role,x,w,current));x+=w;last=n+1
         out.previous=self.bar_first>0;out.next=last<len(ids);return out
+
+    def popup_anchor(self, bar: Rect, source: Rect) -> Rect:
+        """Use the open root's visible bar cells, or keep the source anchor."""
+        if self.opened and not self.context and bar.height > 0 and self._path:
+            for cell in self.bar_layout(bar.width).cells:
+                if cell.id == self._path[0]:
+                    return Rect(bar.x + cell.start, bar.y, cell.width, 1)
+        return source
 
     def bar_click(self,x,width):
         if x<0 or x>=width:return MenuEvent()
@@ -396,12 +443,13 @@ class Menu:
 
     def draw_bar(self,canvas,rect):
         if rect.height<=0:return
-        canvas.fill(Rect(rect.x,rect.y,rect.width,1),'surface');layout=self.bar_layout(rect.width)
+        canvas.fill(Rect(rect.x,rect.y,rect.width,1),'menu.surface');layout=self.bar_layout(rect.width)
         for cell in layout.cells:
             canvas.fill(Rect(rect.x+cell.start,rect.y,cell.width,1),cell.role)
             canvas.write(rect.x+cell.start,rect.y,cell.text,cell.role,width=cell.width,preserve_background=False)
-        if layout.previous:canvas.write(rect.x,rect.y,'<','hint',width=1)
-        if layout.next:canvas.write(rect.x+rect.width-1,rect.y,'>','hint',width=1)
+            self._draw_mnemonic(canvas, rect.x+cell.start, rect.y, cell.id, cell.role, cell.text, 1)
+        if layout.previous:canvas.write(rect.x,rect.y,'<','menu.surface',width=1)
+        if layout.next:canvas.write(rect.x+rect.width-1,rect.y,'>','menu.surface',width=1)
 
 
 def menu_placement(anchor,viewport,width,height):

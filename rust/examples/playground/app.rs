@@ -793,7 +793,7 @@ impl App {
                         .style(self.role("header")),
                     )
                     .block(self.block(
-                        self.text(" 의미별 색상 · 19개 역할 ", " Semantic colors · 19 roles "),
+                        self.text(" 의미별 색상 · 22개 역할 ", " Semantic colors · 22 roles "),
                         self.focus == Focus::Tokens,
                     )),
                     content,
@@ -853,7 +853,7 @@ F2로 다크/라이트/흑백, F3로 자동/8/16/256/True Color를 전환합니�
 실제 단말은 더 적은 색으로 근사할 수 있습니다.
 
 3. 색상 토큰
-F6 또는 왼쪽 메뉴로 이동합니다. 16개 의미별 역할의 전경/배경을 비교하세요.
+F6 또는 왼쪽 메뉴로 이동합니다. 22개 의미별 역할의 전경/배경을 비교하세요.
 Go 스타일 팔레트로 표시하며 공통 토큰은 역할 표시 순서에 사용합니다.
 
 4. 조작
@@ -882,7 +882,7 @@ Color selection previews tokens; it does not change terminal capabilities.
 Your terminal may approximate colors using a smaller palette.
 
 3. Color tokens
-Use F6 or the left menu. Compare foreground/background pairs for 19 roles.
+Use F6 or the left menu. Compare foreground/background pairs for 22 roles.
 The samples use the Go style palette; shared tokens provide role ordering.
 
 4. Controls

@@ -218,7 +218,7 @@ public final class Tuivory {
         throw new IllegalArgumentException("unknown role");
       int[] t =
           Data.PALETTES[(theme * 4 + profile) * Data.ROLES.length + index];
-      boolean disabled = role.equals("disabled");
+      boolean disabled = role.equals("disabled") || role.equals("menu.disabled");
       return new Style(t[0], t[1], t[2] != 0 && !disabled, disabled && profile == 0, focused && !disabled);
     }
     public Style textOnSurface(String role, String surface) {
@@ -228,11 +228,11 @@ public final class Tuivory {
       var text = style(role);
       var base = style(surface);
       int foreground = text.foreground;
+      boolean disabled = role.equals("disabled") || role.equals("menu.disabled");
       double current = colorContrast(foreground, base.background);
-      if (current < (role.equals("disabled") ? 2 : 4.5)
+      if (current < (disabled ? 2 : 4.5)
           && colorContrast(base.foreground, base.background) > current)
         foreground = base.foreground;
-      boolean disabled = role.equals("disabled");
       return new Style(foreground, base.background, disabled ? false : text.bold,
           disabled && (text.dim || foreground == base.foreground), focused && !disabled);
     }
@@ -331,14 +331,17 @@ public final class Tuivory {
         write(r.x, y, " ".repeat(Math.max(0, r.width)), role, false, r.width);
     }
     public Rect panel(Rect r, String title, boolean focused, boolean ascii) {
-      fill(r, "surface");
+      var style = palette.textOnSurface(focused ? "focus.border" : "hint", surfaceRole);
+      return frame(r, title, focused, ascii, "surface", style);
+    }
+    private Rect frame(Rect r, String title, boolean doubleLine, boolean ascii, String surface,
+        Style style) {
+      fill(r, surface);
       if (r.width < 2 || r.height < 2)
         return new Rect(r.x, r.y, 0, 0);
       String[] b = ascii ? new String[] {"+", "+", "+", "+", "-", "|"}
-          : focused      ? new String[] {"╔", "╗", "╚", "╝", "═", "║"}
+          : doubleLine   ? new String[] {"╔", "╗", "╚", "╝", "═", "║"}
                          : new String[] {"┌", "┐", "└", "┘", "─", "│"};
-      String role = focused ? "focus.border" : "hint";
-      var style = palette.textOnSurface(role, surfaceRole);
       writeStyle(r.x, r.y, b[0] + b[4].repeat(r.width - 2) + b[1], style);
       writeStyle(r.x, r.y + r.height - 1, b[2] + b[4].repeat(r.width - 2) + b[3], style);
       for (int y = r.y + 1; y < r.y + r.height - 1; y++) {
@@ -2127,6 +2130,7 @@ public final class Tuivory {
         list.draw(c, new Rect(r.x(), r.y() + 1, r.width(), r.height() - 1), focused, ascii);
     }
   }
+  public enum MenuBorder { SINGLE, DOUBLE }
   public static final class MenuItem {
     public String id, parent = "", label = "", secondary = "", shortcut = "", mnemonic = "",
                       icon = "", asciiIcon = "";
@@ -2470,9 +2474,33 @@ public final class Tuivory {
           ? clickId(hits.get(y).id())
           : new MenuEvent();
     }
-    private static String label(MenuItem i) {
-      return i.label
-          + (i.mnemonic.isEmpty() ? "" : " (" + i.mnemonic.toUpperCase(Locale.ROOT) + ")");
+    private static int mnemonicIndex(MenuItem item) {
+      return item.mnemonic.isEmpty() || item.label.chars().anyMatch(c -> c > 127)
+          ? -1 : item.label.toLowerCase(Locale.ROOT).indexOf(item.mnemonic.toLowerCase(Locale.ROOT));
+    }
+    private static String label(MenuItem item) {
+      return item.label + (item.mnemonic.isEmpty() || mnemonicIndex(item) >= 0
+          ? "" : "(" + item.mnemonic.toUpperCase(Locale.ROOT) + ")");
+    }
+    private static String rowPrefix(MenuItem item, boolean current, boolean ascii) {
+      String icon = ascii ? (item.asciiIcon.isEmpty() && !item.icon.isEmpty() ? "*" : item.asciiIcon)
+                          : item.icon;
+      return (current ? "> " : "  ") + (icon.isEmpty() ? "" : icon + " ")
+          + (item.id.equals("@back") ? "< " : "");
+    }
+    private static String rowText(MenuItem item, boolean current, boolean ascii) {
+      return rowPrefix(item, current, ascii) + label(item)
+          + (item.secondary.isEmpty() ? "" : "  " + item.secondary);
+    }
+    private static void drawMnemonic(Canvas canvas, int x, int y, MenuItem item,
+                                     String role, String text, int prefix) {
+      int index = item.disabled ? -1 : mnemonicIndex(item);
+      if (index < 0)
+        return;
+      int offset = prefix + index;
+      String glyph = item.label.substring(index, index + 1);
+      if (cells(text) > offset && clip(text, offset + 1, false).endsWith(glyph))
+        canvas.write(x + offset, y, glyph, role, true, 1);
     }
     private List<MenuItem> rows() {
       var out = new ArrayList<MenuItem>();
@@ -2487,10 +2515,15 @@ public final class Tuivory {
     }
     public int[] contentSize() {
       var rows = rows();
-      int width = 12;
-      for (var i : rows)
-        width = Math.max(
-            width, cells(label(i)) + cells(i.secondary) + cells(i.shortcut) + cells(i.icon) + 8);
+      int width = rows.isEmpty() ? Math.max(12, cells(clean(emptyLabel))) : 12;
+      for (var i : rows) {
+        if (i.separator)
+          continue;
+        int body = Math.max(cells(rowText(i, false, false)), cells(rowText(i, false, true)));
+        int shortcut = cells(clean(i.shortcut));
+        int arrow = childIds(i.id).isEmpty() ? 0 : 2;
+        width = Math.max(width, body + shortcut + (shortcut > 0 ? 1 : 0) + arrow);
+      }
       return new int[] {Math.min(4096, width), Math.max(1, rows.size())};
     }
     public List<MenuRow> layout(int width, int height, boolean ascii) {
@@ -2502,7 +2535,7 @@ public final class Tuivory {
       reconcile();
       var rows = rows();
       if (rows.isEmpty()) {
-        hits = List.of(new MenuRow("", clip(emptyLabel, width, true), "hint", List.of(), false));
+        hits = List.of(new MenuRow("", clip(emptyLabel, width, true), "menu.surface", List.of(), false));
         return hits;
       }
       int at = 0;
@@ -2518,31 +2551,23 @@ public final class Tuivory {
       var out = new ArrayList<MenuRow>();
       for (var i : rows.subList(top, Math.min(rows.size(), top + height))) {
         if (i.separator) {
-          out.add(new MenuRow("", (ascii ? "-" : "─").repeat(width), "hint", List.of(), false));
+          out.add(new MenuRow("", (ascii ? "-" : "─").repeat(width), "menu.surface", List.of(), false));
           continue;
         }
         boolean current = i.id.equals(focusedId());
-        String role = i.disabled ? "disabled"
-            : current            ? "selection"
-                                 : "surface",
-               icon = ascii ? (i.asciiIcon.isEmpty() && !i.icon.isEmpty() ? "*" : i.asciiIcon)
-                            : i.icon,
-               text = (current ? "> " : "  ") + (icon.isEmpty() ? "" : icon + " ")
-            + (i.id.equals("@back") ? "< " + i.label : label(i))
-            + (i.secondary.isEmpty() ? "" : "  " + i.secondary),
-               suffix = childIds(i.id).isEmpty() ? ""
-            : ascii                              ? " >"
-                                                 : " ›",
-               shortcut = clean(i.shortcut);
-        int reserve = Math.min(width / 3, cells(shortcut));
+        String role = i.disabled ? "menu.disabled" : current ? "menu.selection" : "menu.surface";
+        String text = rowText(i, current, ascii);
+        String suffix = childIds(i.id).isEmpty() ? "" : ascii ? " >" : " ›";
+        String shortcut = clean(i.shortcut);
+        int available = width - cells(text) - cells(suffix) - 1;
+        int reserve = Math.min(Math.max(available, width / 3), cells(shortcut));
         String tail = reserve > 0 ? " " + clip(shortcut, reserve, false) + suffix : suffix;
         int tw = Math.min(width, cells(tail));
         String left = clip(text, width - tw, true);
         var spans = new ArrayList<MenuSpan>();
         spans.add(new MenuSpan(0, width, left, role));
         if (tw > 0)
-          spans.add(new MenuSpan(
-              width - tw, tw, clip(tail, tw, false), role.equals("surface") ? "hint" : role));
+          spans.add(new MenuSpan(width - tw, tw, clip(tail, tw, false), role));
         out.add(new MenuRow(i.id,
             left + " ".repeat(Math.max(0, width - tw - cells(left))) + clip(tail, tw, false), role,
             List.copyOf(spans), current));
@@ -2553,7 +2578,7 @@ public final class Tuivory {
     public void draw(Canvas c, Rect r, boolean ascii) {
       if (!opened)
         return;
-      c.fill(r, "surface");
+      c.fill(r, "menu.surface");
       var rows = layout(r.width(), r.height(), ascii);
       for (int y = 0; y < rows.size(); y++) {
         var row = rows.get(y);
@@ -2562,13 +2587,23 @@ public final class Tuivory {
           c.write(r.x(), r.y() + y, row.text(), row.role(), false, r.width());
         for (var s : row.spans())
           c.write(r.x() + s.start(), r.y() + y, s.text(), s.role(), false, s.width());
+        var item = index.get(row.id());
+        if (item != null && !row.spans().isEmpty())
+          drawMnemonic(c, r.x(), r.y() + y, item, row.role(), row.spans().get(0).text(),
+                       cells(rowPrefix(item, row.focused(), ascii)));
       }
     }
     /** Paint a host-positioned popup and return the content rectangle for hits. */
     public Rect drawPopup(Canvas c, Rect r, String title, int padding, boolean ascii) {
+      return drawPopup(c, r, title, padding, ascii, MenuBorder.SINGLE);
+    }
+    public Rect drawPopup(Canvas c, Rect r, String title, int padding, boolean ascii,
+        MenuBorder border) {
+      Objects.requireNonNull(border);
       if (!opened)
         return new Rect(r.x(), r.y(), 0, 0);
-      var inner = c.panel(r, title, false, ascii);
+      var inner = c.frame(r, title, border == MenuBorder.DOUBLE, ascii, "menu.surface",
+          c.palette.style("menu.surface"));
       padding = Math.max(0, Math.min(4096, padding));
       int px = Math.min(padding, inner.width() / 2), py = Math.min(padding, inner.height() / 2);
       var content = new Rect(inner.x() + px, inner.y() + py, Math.max(0, inner.width() - 2 * px),
@@ -2601,7 +2636,7 @@ public final class Tuivory {
         var i = index.get(ids.get(n));
         int w = Math.min(sizes[n], width - 1 - x);
         boolean current = i.id.equals(bar);
-        String role = i.disabled ? "disabled" : current ? "selection" : "header";
+        String role = i.disabled ? "menu.disabled" : current ? "menu.selection" : "menu.surface";
         out.add(new MenuBarCell(i.id, clip(" " + label(i) + " ", w, true), role, x, w, current));
         x += w;
         last = n + 1;
@@ -2612,6 +2647,16 @@ public final class Tuivory {
       int sum = 0;
       for (int n = a; n <= b; n++) sum += values[n];
       return sum;
+    }
+    public Rect popupAnchor(Rect bar, Rect source) {
+      if (!opened || context || path.isEmpty() || bar.height() <= 0)
+        return source;
+      for (var cell : barLayout(bar.width()).cells())
+        if (cell.id().equals(path.get(0))) {
+          int x = Math.min(bar.x(), Integer.MAX_VALUE - cell.start()) + cell.start();
+          return new Rect(x, bar.y(), cell.width(), 1);
+        }
+      return source;
     }
     public MenuEvent barClick(int x, int width) {
       if (x < 0 || x >= width)
@@ -2631,16 +2676,17 @@ public final class Tuivory {
     public void drawBar(Canvas c, Rect r) {
       if (r.height() <= 0)
         return;
-      c.fill(new Rect(r.x(), r.y(), r.width(), 1), "surface");
+      c.fill(new Rect(r.x(), r.y(), r.width(), 1), "menu.surface");
       var l = barLayout(r.width());
       for (var cell : l.cells()) {
         c.fill(new Rect(r.x() + cell.start(), r.y(), cell.width(), 1), cell.role());
         c.write(r.x() + cell.start(), r.y(), cell.text(), cell.role(), false, cell.width());
+        drawMnemonic(c, r.x() + cell.start(), r.y(), index.get(cell.id()), cell.role(), cell.text(), 1);
       }
       if (l.previous())
-        c.write(r.x(), r.y(), "<", "hint", false, 1);
+        c.write(r.x(), r.y(), "<", "menu.surface", false, 1);
       if (l.next())
-        c.write(r.x() + r.width() - 1, r.y(), ">", "hint", false, 1);
+        c.write(r.x() + r.width() - 1, r.y(), ">", "menu.surface", false, 1);
     }
   }
   public static Rect menuPlacement(Rect anchor, Rect viewport, int width, int height) {

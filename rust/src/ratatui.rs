@@ -42,6 +42,17 @@ pub use components::{
 };
 pub use tree::TreeWidget;
 
+const ASCII_BORDER: ::ratatui::symbols::border::Set = ::ratatui::symbols::border::Set {
+    top_left: "+",
+    top_right: "+",
+    bottom_left: "+",
+    bottom_right: "+",
+    vertical_left: "|",
+    vertical_right: "|",
+    horizontal_top: "-",
+    horizontal_bottom: "-",
+};
+
 impl From<crate::Color> for Color {
     fn from(value: crate::Color) -> Self {
         match value {
@@ -109,16 +120,7 @@ impl Styles {
             .styled_block(display, focused)?
             .padding(::ratatui::widgets::Padding::uniform(padding));
         if ascii {
-            block = block.border_set(::ratatui::symbols::border::Set {
-                top_left: "+",
-                top_right: "+",
-                bottom_left: "+",
-                bottom_right: "+",
-                vertical_left: "|",
-                vertical_right: "|",
-                horizontal_top: "-",
-                horizontal_bottom: "-",
-            });
+            block = block.border_set(ASCII_BORDER);
         }
         Ok(block)
     }
@@ -187,6 +189,21 @@ impl Styles {
         }
         if name == "grid.current-row" {
             style.bold = true;
+        }
+        if matches!(name, "menu.surface" | "menu.selection" | "menu.disabled") {
+            // Opaque menu cells replace the underlying panel's text attributes too.
+            let opaque = Style::reset().patch(Style::from(style));
+            return Ok(
+                if name == "menu.disabled"
+                    && self.palette.style("menu.surface")?.foreground == style.foreground
+                {
+                    opaque
+                        .remove_modifier(Modifier::BOLD)
+                        .add_modifier(Modifier::DIM)
+                } else {
+                    opaque
+                },
+            );
         }
         Ok(self.disabled_cue(name, Style::from(style)))
     }

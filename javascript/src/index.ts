@@ -168,12 +168,13 @@ export class Palette {
   style(role = "body", focused = false): Style {
     const t = this.roles[role];
     if (!t) throw new Error(`unknown role: ${role}`);
-    const disabled = role === "disabled";
+    const disabled = role === "disabled" || role === "menu.disabled";
+    const normal = role === "menu.disabled" ? "menu.surface" : "body";
     return {
       foreground: t.foreground,
       background: t.background,
       bold: t.fontWeight === "bold" && !disabled,
-      dim: disabled && t.foreground === this.roles.body.foreground,
+      dim: disabled && t.foreground === this.roles[normal].foreground,
       underline: focused && !disabled,
     };
   }
@@ -236,6 +237,29 @@ export function sgr(style: Style): string {
   };
   return `\x1b[0;${color(style.foreground, false)};${color(style.background, true)}${style.bold ? ";1" : ""}${style.dim ? ";2" : ""}${style.italic ? ";3" : ""}${style.underline ? ";4" : ""}m`;
 }
+function drawFrame(canvas: Canvas, r: Rect, title: string, double: boolean, ascii: boolean, surface: string, style: Style): Rect {
+  canvas.fill(r, surface);
+  if (r.width < 2 || r.height < 2) return rect(r.x, r.y);
+  const [a, b, c, d, h, v] = ascii
+    ? ["+", "+", "+", "+", "-", "|"]
+    : double
+      ? ["╔", "╗", "╚", "╝", "═", "║"]
+      : ["┌", "┐", "└", "┘", "─", "│"];
+  canvas.writeStyle(r.x, r.y, a + h.repeat(r.width - 2) + b, style);
+  canvas.writeStyle(
+    r.x,
+    r.y + r.height - 1,
+    c + h.repeat(r.width - 2) + d,
+    style,
+  );
+  for (let y = r.y + 1; y < r.y + r.height - 1; y++) {
+    canvas.writeStyle(r.x, y, v, style);
+    canvas.writeStyle(r.x + r.width - 1, y, v, style);
+  }
+  canvas.writeStyle(r.x + 2, r.y, clip(title, r.width - 4), style);
+  return rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2);
+}
+
 export class Canvas {
   readonly data: Cell[][];
   cursor: [number, number] | null = null;
@@ -334,28 +358,9 @@ export class Canvas {
       );
   }
   panel(r: Rect, title = "", focused = false, ascii = false): Rect {
-    this.fill(r);
-    if (r.width < 2 || r.height < 2) return rect(r.x, r.y);
-    const [a, b, c, d, h, v] = ascii
-      ? ["+", "+", "+", "+", "-", "|"]
-      : focused
-        ? ["╔", "╗", "╚", "╝", "═", "║"]
-        : ["┌", "┐", "└", "┘", "─", "│"];
     const role = focused ? "focus.border" : "hint";
-    const style = this.palette.textOnSurface(role, this.surfaceRole);
-    this.writeStyle(r.x, r.y, a + h.repeat(r.width - 2) + b, style);
-    this.writeStyle(
-      r.x,
-      r.y + r.height - 1,
-      c + h.repeat(r.width - 2) + d,
-      style,
-    );
-    for (let y = r.y + 1; y < r.y + r.height - 1; y++) {
-      this.writeStyle(r.x, y, v, style);
-      this.writeStyle(r.x + r.width - 1, y, v, style);
-    }
-    this.writeStyle(r.x + 2, r.y, clip(title, r.width - 4), style);
-    return rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2);
+    return drawFrame(this, r, title, focused, ascii, "surface",
+      this.palette.textOnSurface(role, this.surfaceRole));
   }
   setCursor(x: number, y: number, glyphWidth = 1): void {
     this.cursorWidth = Math.max(1, glyphWidth);
@@ -2056,7 +2061,7 @@ export class Menu {
       if (mnemonic) {
         const key = mnemonic.toLowerCase(),
           seen = keys.get(parent) ?? new Set<string>();
-        if (!/^[a-z0-9]$/.test(key) || i.separator || seen.has(key))
+        if (!/^[A-Za-z0-9]$/.test(mnemonic) || i.separator || seen.has(key))
           throw new Error("invalid/duplicate mnemonic");
         seen.add(key);
         keys.set(parent, seen);
@@ -2325,11 +2330,15 @@ export class Menu {
       return this.none();
     return this.clickId(this.hits[y].id);
   }
-  private static label(i: MenuItem): string {
-    return (
-      (i.label ?? "") +
-      (i.mnemonic ? " (" + i.mnemonic.toUpperCase() + ")" : "")
-    );
+  private static mnemonicIndex(item: MenuItem): number {
+    const label = item.label ?? "";
+    return item.mnemonic && !/[^\x00-\x7f]/.test(label)
+      ? label.toLowerCase().indexOf(item.mnemonic.toLowerCase()) : -1;
+  }
+  private static label(item: MenuItem): string {
+    const suffix = item.mnemonic && Menu.mnemonicIndex(item) < 0
+      ? "(" + item.mnemonic.toUpperCase() + ")" : "";
+    return (item.label ?? "") + suffix;
   }
   private rows(): MenuItem[] {
     return [
@@ -2342,18 +2351,23 @@ export class Menu {
       ...this.childIds(this.parent()).map((id) => this.index.get(id)!),
     ];
   }
+  private rowPrefix(item: MenuItem, selected: boolean, ascii: boolean): string {
+    const icon = ascii ? item.ascii_icon || (item.icon ? "*" : "") : item.icon;
+    return (selected ? "> " : "  ") + (icon ? icon + " " : "") + (item.id === "@back" ? "< " : "");
+  }
+  private rowText(item: MenuItem, selected: boolean, ascii: boolean): string {
+    return this.rowPrefix(item, selected, ascii) + Menu.label(item) + (item.secondary ? "  " + item.secondary : "");
+  }
   contentSize(): [number, number] {
     const rows = this.rows();
-    let width = 12;
-    for (const i of rows)
-      width = Math.max(
-        width,
-        cells(Menu.label(i)) +
-          cells(i.secondary ?? "") +
-          cells(i.shortcut ?? "") +
-          cells(i.icon ?? "") +
-          8,
-      );
+    let width = rows.length ? 12 : Math.max(12, cells(this.emptyLabel));
+    for (const item of rows) {
+      if (item.separator) continue;
+      const body = Math.max(cells(this.rowText(item, false, false)), cells(this.rowText(item, false, true)));
+      const shortcut = cells(item.shortcut ?? "");
+      width = Math.max(width, body + (shortcut ? 1 + shortcut : 0) +
+        (this.childIds(item.id).length ? 2 : 0));
+    }
     return [Math.min(width, 4096), Math.max(1, rows.length)];
   }
   layout(width: number, height: number, ascii = false): MenuRow[] {
@@ -2368,7 +2382,7 @@ export class Menu {
         {
           id: "",
           text: clip(this.emptyLabel, width, true),
-          role: "hint",
+          role: "menu.surface",
           spans: [],
           focused: false,
         },
@@ -2389,23 +2403,19 @@ export class Menu {
         this.hits.push({
           id: "",
           text: (ascii ? "-" : "─").repeat(width),
-          role: "hint",
+          role: "menu.surface",
           spans: [],
           focused: false,
         });
         continue;
       }
       const current = i.id === this.focused,
-        role = i.disabled ? "disabled" : current ? "selection" : "surface",
-        icon = (ascii ? i.ascii_icon || (i.icon ? "*" : "") : i.icon) ?? "",
-        prefix = (current ? "> " : "  ") + (icon ? icon + " " : ""),
-        text =
-          prefix +
-          (i.id === "@back" ? "< " + (i.label ?? "") : Menu.label(i)) +
-          (i.secondary ? "  " + i.secondary : ""),
+        role = i.disabled ? "menu.disabled" : current ? "menu.selection" : "menu.surface",
+        text = this.rowText(i, current, ascii),
         suffix = this.childIds(i.id).length ? (ascii ? " >" : " ›") : "",
         shortcut = clean(i.shortcut ?? ""),
-        reserve = Math.min(Math.floor(width / 3), cells(shortcut)),
+        available = width - cells(text) - cells(suffix) - 1,
+        reserve = Math.min(Math.max(Math.floor(width / 3), available), cells(shortcut)),
         tail = reserve ? " " + clip(shortcut, reserve) + suffix : suffix,
         tw = Math.min(width, cells(tail)),
         left = clip(text, width - tw, true),
@@ -2415,7 +2425,7 @@ export class Menu {
           start: width - tw,
           width: tw,
           text: clip(tail, tw),
-          role: role === "surface" ? "hint" : role,
+          role,
         });
       this.hits.push({
         id: i.id,
@@ -2430,9 +2440,16 @@ export class Menu {
     }
     return this.hits;
   }
+  private drawMnemonic(c: Canvas, x: number, y: number, item: MenuItem, role: string, text: string, prefix: number): void {
+    const index = item.disabled ? -1 : Menu.mnemonicIndex(item);
+    if (index < 0) return;
+    const at = prefix + index, glyph = item.label![index];
+    if (cells(text) > at && clip(text, at + 1).endsWith(glyph))
+      c.write(x + at, y, glyph, role, true, 1);
+  }
   draw(c: Canvas, r: Rect, ascii = false): void {
     if (!this.opened) return;
-    c.fill(r, "surface");
+    c.fill(r, "menu.surface");
     this.layout(r.width, r.height, ascii).forEach((row, y) => {
       c.fill(rect(r.x, r.y + y, r.width, 1), row.role);
       if (!row.spans.length)
@@ -2447,12 +2464,18 @@ export class Menu {
           span.width,
           false,
         );
+      const item = this.index.get(row.id);
+      if (item && row.spans.length)
+        this.drawMnemonic(c, r.x, r.y + y, item, row.role, row.spans[0].text,
+          cells(this.rowPrefix(item, row.focused, ascii)));
     });
   }
   /** Paint a host-positioned popup and return its content hit-test rectangle. */
-  drawPopup(c: Canvas, r: Rect, title = "", padding = 1, ascii = false): Rect {
+  drawPopup(c: Canvas, r: Rect, title = "", padding = 1, ascii = false, border: "single" | "double" = "single"): Rect {
     if (!this.opened) return rect(r.x, r.y, 0, 0);
-    const inner = c.panel(r, title, false, ascii);
+    if (border !== "single" && border !== "double") throw new Error("invalid menu border");
+    const inner = drawFrame(c, r, title, border === "double", ascii, "menu.surface",
+      c.palette.style("menu.surface"));
     padding = Math.max(
       0,
       Math.min(4096, Number.isFinite(padding) ? Math.trunc(padding) : 0),
@@ -2493,7 +2516,7 @@ export class Menu {
       const i = this.index.get(ids[n])!,
         w = Math.min(size(n), width - 1 - x),
         current = i.id === this.bar,
-        role = i.disabled ? "disabled" : current ? "selection" : "header";
+        role = i.disabled ? "menu.disabled" : current ? "menu.selection" : "menu.surface";
       out.cells.push({
         id: i.id,
         text: clip(" " + Menu.label(i) + " ", w, true),
@@ -2508,6 +2531,14 @@ export class Menu {
     out.previous = this.barFirst > 0;
     out.next = last < ids.length;
     return out;
+  }
+  /** Use the open root's visible bar cells, or keep the source anchor. */
+  popupAnchor(bar: Rect, source: Rect): Rect {
+    if (this.opened && !this.context && bar.height > 0) {
+      const cell = this.barLayout(bar.width).cells.find(c => c.id === this.path_[0]);
+      if (cell) return rect(bar.x + cell.start, bar.y, cell.width, 1);
+    }
+    return source;
   }
   barClick(x: number, width: number): MenuEvent {
     if (x < 0 || x >= width) return this.none();
@@ -2529,7 +2560,7 @@ export class Menu {
   }
   drawBar(c: Canvas, r: Rect): void {
     if (r.height <= 0) return;
-    c.fill(rect(r.x, r.y, r.width, 1), "surface");
+    c.fill(rect(r.x, r.y, r.width, 1), "menu.surface");
     const l = this.barLayout(r.width);
     for (const cell of l.cells) {
       c.fill(rect(r.x + cell.start, r.y, cell.width, 1), cell.role);
@@ -2542,9 +2573,10 @@ export class Menu {
         cell.width,
         false,
       );
+      this.drawMnemonic(c, r.x + cell.start, r.y, this.index.get(cell.id)!, cell.role, cell.text, 1);
     }
-    if (l.previous) c.write(r.x, r.y, "<", "hint", false, 1);
-    if (l.next) c.write(r.x + r.width - 1, r.y, ">", "hint", false, 1);
+    if (l.previous) c.write(r.x, r.y, "<", "menu.surface", false, 1);
+    if (l.next) c.write(r.x + r.width - 1, r.y, ">", "menu.surface", false, 1);
   }
 }
 export function menuPlacement(

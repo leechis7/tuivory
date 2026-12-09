@@ -74,11 +74,15 @@ let event = menu.open("edit", "editor");
 
 `HandleBar / handle_bar`의 previous/next/left/right/first/last는 메뉴 바 포커스, activate/down/mnemonic은 open_request입니다. `BarLayout / bar_layout`은 셀 위치와 양끝 넘침 상태, `BarClick / bar_click`은 항목 열기/넘침 탐색 요청을 제공합니다. 실제 입력 포커스·전역 F10/Alt 연결은 앱 책임이며 `MenuKey`는 내부 방향키/Enter/Esc/mnemonic만 변환합니다.
 
-주 텍스트·보조 설명·단축키·하위 표시를 셀 폭 안에 배치합니다. 긴 제목은 `~`로 줄이고 단축키에 쓰는 폭을 제한합니다. 포커스 `>`, 뒤로 `<`, 하위 `›`(ASCII `>`)와 구분선 `─`(ASCII `-`)을 사용합니다. 아이콘은 ASCII 대체가 없으면 `*`로 표시합니다. ASCII 옵션이 앱의 한국어 라벨/원문을 영문으로 바꾸지는 않습니다. 제어 문자는 표시에서 공백으로 바꾸고 태그처럼 보이는 문구도 리터럴입니다. 범용 surface/selection/disabled/header/hint 역할을 재사용합니다.
+주 텍스트·보조 설명·단축키·하위 표시를 셀 폭 안에 배치합니다. 긴 제목은 `~`로 줄이고 단축키에 쓰는 폭을 제한합니다. 포커스 `>`, 뒤로 `<`, 하위 `›`(ASCII `>`)와 구분선 `─`(ASCII `-`)을 사용합니다. 아이콘은 ASCII 대체가 없으면 `*`로 표시합니다. ASCII 옵션이 앱의 한국어 라벨/원문을 영문으로 바꾸지는 않습니다. 제어 문자는 표시에서 공백으로 바꾸고 태그처럼 보이는 문구도 리터럴입니다. 한글은 `파일(F)`로 표시하고 영문 메뉴는 <u>F</u>ile처럼 라벨 안에서 대소문자와 관계없이 처음 일치한 글자에 밑줄을 긋습니다. ASCII 문자로만 이루어진 라벨에서 일치하는 글자가 있으면 밑줄을 쓰며, 라벨에 일치하는 글자가 없거나 비ASCII 문자가 포함되면 괄호 단축문자를 붙입니다. 비활성 항목에는 밑줄을 그리지 않습니다. 메뉴 바의 항목 사이 여백과 오른쪽 명령 단축키 열은 유지합니다. 메뉴 바에서 열 때에는 현재 레이아웃이 반환한 항목의 시작 셀을 앵커로 사용하고, 문맥 메뉴는 호출 셀을 사용합니다.
 
 ## 팝업·앱 경계
 
-메뉴 팝업은 항상 단일선 테두리를 사용하며 제목에 별도 포커스 표시를 붙이지 않습니다. 현재 항목은 선택 배경과 `>`, 메뉴 바는 열린 메뉴의 활성 표시로 구분합니다. 입력 포커스 유무로 메뉴에 밑줄을 추가하지 않습니다. 입력 라우팅·배경 차단·닫은 뒤 호출 위치 복귀는 유지합니다. 이 표시 변경은 0.4.0부터 적용하며 기존 태그/자산은 바꾸지 않습니다.
+0.12.8은 7개 SDK에 TVR-38 메뉴 개선을 제공합니다. 0.12.7까지는 단일선과 기존 메뉴 색을 제공합니다. 새 기본 팔레트는 메뉴 바·팝업 테두리·여백·빈 줄을 `menu.surface`, 현재 항목을 `menu.selection`, 비활성 항목을 `menu.disabled`로 그립니다. 일반 글자와 비활성 전경이 같은 팔레트는 밝기를 낮추는 `Dim`을 사용합니다.
+
+단일선이 기본입니다. 이중선을 선택하면 포커스와 관계없이 `╔═╗`·`║`·`╚═╝`로 표시하며 ASCII에서는 두 설정 모두 `+ - |`로 그립니다. 현재 항목은 선택 바탕과 `>`로 표시합니다. Go는 `view.PopupBorder = tuivory.MenuBorderDouble`로 설정하고, 앱 자체 팔레트에는 `tuivory.MenuPalette(base, theme, profile)`로 빠진 메뉴 역할을 채울 수 있습니다. Rust는 `menu.popup_border = tuivory::menu::MenuPopupBorder::Double`을 사용합니다. 나머지 다섯 SDK의 호출법은 [언어별 메뉴 API](language-menu.md)에 있습니다.
+
+Go `Menu.PopupAnchor(bar, source)`와 Rust `Menu::popup_anchor(bar, source)`는 현재 보이는 루트 항목의 셀 영역을 반환합니다. 문맥 메뉴는 하위로 들어가도 원래 호출 위치를 유지합니다. 화면 크기가 바뀌면 앵커를 다시 계산합니다.
 
 `ContentSize / content_size`는 테두리/여백을 제외한 내용 선호 크기입니다. `MenuPlacement / menu_placement(anchor, viewport, width, height)`는 호스트가 정한 앵커 아래에 배치하고 부족하면 위로 옮겨 뷰포트 안으로 제한합니다. 메뉴는 화면 전체·배경·DB 상태를 소유하지 않습니다.
 
@@ -88,7 +92,7 @@ Go는 `NewPanelView(menuView, palette)`로 감싸고 계산한 사각형에 그�
 
 [검증 기록](evidence/menu.md) · [공유 탐색 시나리오](../design/menu-cases.json)
 
-[단일선 메뉴 후속 검증](evidence/menu-single-border.md)
+[TVR-38 로컬 검증](evidence/tvr38-menu-results.json) · [단일선 메뉴 후속 검증](evidence/menu-single-border.md)
 
 0.4.0의 평문은 실제 surface 바탕을 따르며 입력·선택·수정 배경은 보존합니다. [공통 표면·대비 디자인 규칙](../design/surfaces.md)과 [수정 검증](evidence/background-fix.md)을 참고하세요.
 

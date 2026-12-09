@@ -30,7 +30,6 @@ type Menu struct {
 	focus                 map[string]string
 	top                   map[string]int
 	caller, bar           string
-	barFirst              int
 	BackLabel, EmptyLabel string
 }
 
@@ -58,7 +57,7 @@ func menuData(items []MenuItem) (map[string]int, map[string][]string, error) {
 		index[i.ID] = n
 		if i.Mnemonic != "" {
 			k := strings.ToLower(i.Mnemonic)
-			if len(k) != 1 || !strings.Contains("abcdefghijklmnopqrstuvwxyz0123456789", k) || i.Separator {
+			if len(i.Mnemonic) != 1 || !strings.Contains("abcdefghijklmnopqrstuvwxyz0123456789", k) || i.Separator {
 				return nil, nil, fmt.Errorf("invalid menu mnemonic")
 			}
 			key := i.Parent + "\x00" + k
@@ -293,6 +292,9 @@ func (m *Menu) Handle(action, value string, height int) MenuEvent {
 		}
 		return m.finish("activate", id)
 	case "mnemonic":
+		if len(value) != 1 {
+			return MenuEvent{}
+		}
 		for _, candidate := range m.children[p] {
 			i := m.items[m.index[candidate]]
 			if m.usable(candidate, p) && i.Mnemonic != "" && strings.EqualFold(i.Mnemonic, value) {
@@ -390,6 +392,9 @@ func (m *Menu) HandleBar(action, value string) MenuEvent {
 	case "activate", "down":
 		return MenuEvent{Kind: "open_request", ID: ids[at]}
 	case "mnemonic":
+		if len(value) != 1 {
+			return MenuEvent{}
+		}
 		for _, id := range ids {
 			if i := m.items[m.index[id]]; i.Mnemonic != "" && strings.EqualFold(i.Mnemonic, value) {
 				m.bar = id

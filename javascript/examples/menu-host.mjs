@@ -140,14 +140,8 @@ export class MenuDemo {
       false,
       area.width,
     );
-    const anchor =
-      this.anchor ??
-      ui.rect(
-        area.x + (this.context ? Math.floor(area.width / 2) : 1),
-        area.y + (this.context ? 5 : 0),
-        1,
-        1,
-      );
+    const source = this.anchor ?? ui.rect(area.x + Math.floor(area.width / 2), area.y + 5, 1, 1);
+    const anchor = this.menu.popupAnchor(this.bar, source);
     if (this.context || this.anchor)
       c.write(anchor.x, anchor.y, "+", "warning", false, 1);
     if (this.menu.opened) {
@@ -171,6 +165,7 @@ export class MenuDemo {
             this.menu.title() || (this.en ? "Context menu" : "문맥 메뉴"),
             1,
             ascii,
+            this.context && !this.shadowDemo ? "double" : "single",
           );
         },
         ascii,

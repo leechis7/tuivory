@@ -37,7 +37,11 @@ func TestRustPlaygroundPaletteMatchesGo(t *testing.T) {
 				palette[role] = Pair{FG: fg, BG: bg}
 			}
 			for role, pair := range palette {
-				pairs[role] = map[string]string{"foreground": colorLabel(pair.FG), "background": colorLabel(pair.BG), "referenceForeground": rgb(pair.FG), "referenceBackground": rgb(pair.BG), "fontWeight": "none"}
+				weight := "none"
+				if pair.Bold {
+					weight = "bold"
+				}
+				pairs[role] = map[string]string{"foreground": colorLabel(pair.FG), "background": colorLabel(pair.BG), "referenceForeground": rgb(pair.FG), "referenceBackground": rgb(pair.BG), "fontWeight": weight}
 			}
 			palettes[theme+"-"+profile] = pairs
 		}

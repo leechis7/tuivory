@@ -124,7 +124,7 @@ Native C/C++/Java style colors encode RGB as `0x1000000 | RRGGBB`; other values 
 
 ## Release packages and local installation checks
 
-GitHub Release 0.12.7 provides the Python wheel and sdist, npm tarball, C source and header SDK, C++ header SDK and Java JAR. Download the packages and `SHA256SUMS` from the release page. [Release assets](https://github.com/leechis7/tuivory/releases/tag/go/v0.12.7) · [Installation](installation.en.md)
+GitHub Release 0.12.8 provides the Python wheel and sdist, npm tarball, C source and header SDK, C++ header SDK and Java JAR. Download the packages and `SHA256SUMS` from the release page. [Release assets](https://github.com/leechis7/tuivory/releases/tag/go/v0.12.8) · [Installation](installation.en.md)
 
 To test locally built Python and npm packages in isolated environments, activate a Python virtual environment and run the following commands from the repository root.
 

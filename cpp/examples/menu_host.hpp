@@ -100,8 +100,10 @@ public:
     Rect anchor =
         anchor_.value_or(Rect{area.x + (context_ ? area.width / 2 : 1),
                               area.y + (context_ ? 5 : 0), 1, 1});
-    if (context_ || anchor_)
+    if (context_ || anchor_) {
       c.write(anchor.x, anchor.y, "+", "warning", false, 1);
+    }
+    anchor = menu_.popup_anchor(bar_, anchor);
     if (menu_.opened()) {
       auto size = menu_.content_size();
       ShadowOptions options{shadow_mode()};
@@ -116,7 +118,8 @@ public:
           c, place.bounds,
           [&](Canvas &child) {
             local = menu_.draw_popup(child, {0, 0, child.width, child.height},
-                                     caption, 1, ascii);
+                                     caption, 1, ascii, context_ && !shadow_demo_
+                                         ? MenuBorder::Double : MenuBorder::Single);
           },
           ascii);
       content_ = {layout.card.x + local.x, layout.card.y + local.y, local.width,

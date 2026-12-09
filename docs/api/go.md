@@ -1,4 +1,4 @@
-# Go API — source (0.12.7)
+# Go API — source (0.12.8)
 
 **한국어 (기본)** · [English](go.en.md)
 
@@ -2818,6 +2818,11 @@ func (m *Menu) Opened() bool
 
 func (m *Menu) Path() []string
 
+func (m *Menu) PopupAnchor(bar, source CellRect) CellRect
+    PopupAnchor uses the open menu bar item's visible cell range. A context menu
+    and its submenus remain anchored to source, as does a menu with no visible
+    bar item.
+
 func (m *Menu) ReturnID() string
 
 func (m *Menu) SetItems(items []MenuItem) (MenuEvent, error)
@@ -2847,6 +2852,18 @@ type MenuBarLayout struct {
 }
 ```
 
+## MenuBorder
+
+```go
+type MenuBorder uint8
+    MenuBorder chooses the frame drawn by a PanelView around a MenuView.
+
+const (
+	MenuBorderSingle MenuBorder = iota
+	MenuBorderDouble
+)
+```
+
 ## MenuEvent
 
 ```go
@@ -2869,10 +2886,11 @@ type MenuItem struct {
 ```go
 type MenuView struct {
 	*RowsView
-	ASCII bool
+	ASCII       bool
+	PopupBorder MenuBorder
 }
-    MenuView uses selection cues without separate focus decoration. NewPanelView
-    renders a directly wrapped MenuView with a single border.
+    MenuView uses selection cues independently of focus. Its enclosing PanelView
+    uses PopupBorder and preserves the ASCII fallback in either mode.
 
 func NewMenuView(model *Menu, palette Palette, ascii bool, onEvent func(MenuEvent)) (*MenuView, error)
 ```
@@ -3071,6 +3089,10 @@ type Palette = style.Palette
 func GridPalette(palette Palette) Palette
     GridPalette returns derived semantic styles without changing shared token
     roles. Existing grid.* overrides in palette are retained.
+
+func MenuPalette(base Palette, theme, profile string) (Palette, error)
+    MenuPalette returns a copy of base with any missing menu roles supplied by
+    the shared theme/profile. A nil base returns just the three menu roles.
 
 func Resolve(source TokenPalette) (Palette, error)
     Resolve converts language-neutral palette values to terminal styles.

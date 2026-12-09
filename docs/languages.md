@@ -124,7 +124,7 @@ C/C++/Java 스타일 색상은 `0x1000000 | RRGGBB`로 RGB를, 그 밖의 값은
 
 ## 릴리스 패키지와 로컬 설치 검사
 
-GitHub Release 0.12.7에는 Python wheel·sdist, npm 아카이브, C 소스·헤더 SDK, C++ 헤더 SDK, Java JAR가 올라와 있습니다. 각 패키지와 무결성 검사용 `SHA256SUMS`를 릴리스 페이지에서 받을 수 있습니다. [릴리스 파일](https://github.com/leechis7/tuivory/releases/tag/go/v0.12.7) · [설치 안내](installation.md)
+GitHub Release 0.12.8에는 Python wheel·sdist, npm 아카이브, C 소스·헤더 SDK, C++ 헤더 SDK, Java JAR가 올라와 있습니다. 각 패키지와 무결성 검사용 `SHA256SUMS`를 릴리스 페이지에서 받을 수 있습니다. [릴리스 파일](https://github.com/leechis7/tuivory/releases/tag/go/v0.12.8) · [설치 안내](installation.md)
 
 로컬에서 만든 Python·npm 패키지를 격리된 환경에 설치해 보려면 Python 가상 환경을 활성화하고 저장소 루트에서 다음 명령을 실행합니다.
 

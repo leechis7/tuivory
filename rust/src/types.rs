@@ -160,10 +160,19 @@ pub struct Palette(pub(crate) BTreeMap<String, Style>);
 
 impl Palette {
     pub fn style(&self, role: &str) -> Result<Style, Error> {
-        self.0
-            .get(role)
-            .copied()
-            .ok_or_else(|| Error::UnknownRole(role.into()))
+        if let Some(style) = self.0.get(role) {
+            return Ok(*style);
+        }
+        // Earlier custom palettes can still be used with menu renderers.
+        match role {
+            "menu.surface" => self.style("surface"),
+            "menu.selection" => self.style("selection"),
+            "menu.disabled" => Ok(Style {
+                background: self.style("menu.surface")?.background,
+                ..self.style("disabled")?
+            }),
+            _ => Err(Error::UnknownRole(role.into())),
+        }
     }
 
     pub fn styles(&self) -> &BTreeMap<String, Style> {

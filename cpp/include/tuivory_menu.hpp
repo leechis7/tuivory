@@ -1,5 +1,6 @@
 #pragma once
 namespace tuivory {
+enum class MenuBorder { Single, Double };
 struct MenuItem {
   std::string id, parent, label, secondary, shortcut, mnemonic, icon,
       ascii_icon;
@@ -149,12 +150,37 @@ class Menu {
     }
     return {};
   }
+  static std::size_t mnemonic_index(const MenuItem &item) {
+    if (item.mnemonic.empty() ||
+        std::any_of(item.label.begin(), item.label.end(), [](unsigned char c) { return c > 127; }))
+      return std::string::npos;
+    return lower(item.label).find(lower(item.mnemonic));
+  }
   static std::string label(const MenuItem &i) {
     auto key = i.mnemonic;
     for (auto &c : key)
       if (c >= 'a' && c <= 'z')
         c = static_cast<char>(c - ('a' - 'A'));
-    return i.label + (key.empty() ? "" : " (" + key + ")");
+    return i.label + (key.empty() || mnemonic_index(i) != std::string::npos ? "" : "(" + key + ")");
+  }
+  static std::string row_prefix(const MenuItem &i, bool current, bool ascii) {
+    const auto &icon = ascii ? (i.ascii_icon.empty() && !i.icon.empty() ? "*" : i.ascii_icon) : i.icon;
+    return std::string(current ? "> " : "  ") + (icon.empty() ? "" : icon + " ") +
+           (i.id == "@back" ? "< " : "");
+  }
+  static std::string row_text(const MenuItem &i, bool current, bool ascii) {
+    return row_prefix(i, current, ascii) + label(i) +
+           (i.secondary.empty() ? "" : "  " + i.secondary);
+  }
+  static void draw_mnemonic(Canvas &canvas, int x, int y, const MenuItem &item,
+                            const std::string &role, const std::string &text, int prefix) {
+    auto index = mnemonic_index(item);
+    if (item.disabled || index == std::string::npos)
+      return;
+    int at = prefix + static_cast<int>(index);
+    auto visible = clip(text, at + 1);
+    if (cells(text) > at && !visible.empty() && visible.back() == item.label[index])
+      canvas.write(x + at, y, item.label.substr(index, 1), role, true, 1);
   }
   std::vector<MenuItem> rows() const {
     std::vector<MenuItem> out;
@@ -378,10 +404,15 @@ public:
   }
   std::pair<int, int> content_size() const {
     auto data = rows();
-    int width = 12;
-    for (const auto &i : data)
-      width = std::max(width, cells(label(i)) + cells(i.secondary) +
-                                  cells(i.shortcut) + cells(i.icon) + 8);
+    int width = data.empty() ? std::max(12, cells(clean(empty_label))) : 12;
+    for (const auto &i : data) {
+      if (i.separator)
+        continue;
+      int body = std::max(cells(row_text(i, false, false)), cells(row_text(i, false, true)));
+      int shortcut = cells(clean(i.shortcut));
+      int arrow = children(i.id).empty() ? 0 : 2;
+      width = std::max(width, body + shortcut + (shortcut > 0) + arrow);
+    }
     return {std::min(width, 4096), std::max(1, static_cast<int>(data.size()))};
   }
   std::vector<MenuRow> layout(int width, int height, bool ascii = false) {
@@ -393,7 +424,7 @@ public:
     reconcile();
     auto data = rows();
     if (data.empty()) {
-      hits_.push_back({"", clip(empty_label, width, true), "hint", {}, false});
+      hits_.push_back({"", clip(empty_label, width, true), "menu.surface", {}, false});
       return hits_;
     }
     int at = 0;
@@ -413,29 +444,23 @@ public:
         std::string line;
         for (int x = 0; x < width; x++)
           line += ascii ? "-" : "─";
-        hits_.push_back({"", line, "hint", {}, false});
+        hits_.push_back({"", line, "menu.surface", {}, false});
         continue;
       }
       bool current = i.id == focused_id();
-      auto role = i.disabled ? "disabled" : current ? "selection" : "surface";
-      auto icon =
-          ascii ? (i.ascii_icon.empty() && !i.icon.empty() ? "*" : i.ascii_icon)
-                : i.icon;
-      auto text = std::string(current ? "> " : "  ") +
-                  (icon.empty() ? "" : icon + " ") +
-                  (i.id == "@back" ? "< " + i.label : label(i)) +
-                  (i.secondary.empty() ? "" : "  " + i.secondary);
+      auto role = i.disabled ? "menu.disabled" : current ? "menu.selection" : "menu.surface";
+      auto text = row_text(i, current, ascii);
       auto suffix = children(i.id).empty() ? "" : ascii ? " >" : " ›";
       auto shortcut = clean(i.shortcut);
-      int reserve = std::min(width / 3, cells(shortcut));
+      int available = width - cells(text) - cells(suffix) - 1;
+      int reserve = std::min(std::max(available, width / 3), cells(shortcut));
       std::string tail =
           reserve ? " " + clip(shortcut, reserve) + suffix : suffix;
       int tw = std::min(width, cells(tail));
       auto left = clip(text, width - tw, true);
       std::vector<MenuSpan> spans = {{0, width, left, role}};
       if (tw)
-        spans.push_back({width - tw, tw, clip(tail, tw),
-                         std::string(role) == "surface" ? "hint" : role});
+        spans.push_back({width - tw, tw, clip(tail, tw), role});
       auto combined = left +
                       std::string(std::max(0, width - tw - cells(left)), ' ') +
                       clip(tail, tw);
@@ -446,7 +471,7 @@ public:
   void draw(Canvas &c, Rect r, bool ascii = false) {
     if (!opened_)
       return;
-    c.fill(r, "surface");
+    c.fill(r, "menu.surface");
     auto out = layout(r.width, r.height, ascii);
     for (std::size_t y = 0; y < out.size(); y++) {
       const auto &row = out[y];
@@ -457,14 +482,25 @@ public:
       for (const auto &s : row.spans)
         c.write(r.x + s.start, r.y + static_cast<int>(y), s.text, s.role, false,
                 s.width, false);
+      auto item = data_.index.find(row.id);
+      if (item != data_.index.end() && !row.spans.empty()) {
+        const auto &source = items_[item->second];
+        draw_mnemonic(c, r.x, r.y + static_cast<int>(y), source, row.role,
+                      row.spans.front().text, cells(row_prefix(source, row.focused, ascii)));
+      }
     }
   }
   // The host owns placement/visibility; returned coordinates are used for hits.
   Rect draw_popup(Canvas &c, Rect r, const std::string &title = "",
                   int padding = 1, bool ascii = false) {
+    return draw_popup(c, r, title, padding, ascii, MenuBorder::Single);
+  }
+  Rect draw_popup(Canvas &c, Rect r, const std::string &title, int padding,
+                  bool ascii, MenuBorder border) {
     if (!opened_)
       return {r.x, r.y, 0, 0};
-    auto inner = c.panel(r, title, false, ascii);
+    auto inner = c.frame(r, title, border == MenuBorder::Double, ascii,
+                         "menu.surface", c.palette.style("menu.surface"));
     padding = std::max(0, std::min(4096, padding));
     int px = std::min(padding, inner.width / 2),
         py = std::min(padding, inner.height / 2);
@@ -509,7 +545,7 @@ public:
       const auto &i = items_[data_.index.at(ids[n])];
       int w = std::min(size(n), width - 1 - x);
       bool current = i.id == bar_;
-      auto role = i.disabled ? "disabled" : current ? "selection" : "header";
+      auto role = i.disabled ? "menu.disabled" : current ? "menu.selection" : "menu.surface";
       out.cells.push_back(
           {i.id, clip(" " + label(i) + " ", w, true), role, x, w, current});
       x += w;
@@ -518,6 +554,16 @@ public:
     out.previous = bar_first_ > 0;
     out.next = last < static_cast<int>(ids.size());
     return out;
+  }
+  Rect popup_anchor(Rect bar, Rect source) {
+    if (!opened_ || context_ || path_.empty() || bar.height <= 0)
+      return source;
+    for (const auto &cell : bar_layout(bar.width).cells)
+      if (cell.id == path_.front()) {
+        int x = std::min(bar.x, std::numeric_limits<int>::max() - cell.start) + cell.start;
+        return {x, bar.y, cell.width, 1};
+      }
+    return source;
   }
   MenuEvent bar_click(int x, int width) {
     if (x < 0 || x >= width)
@@ -537,17 +583,18 @@ public:
   void draw_bar(Canvas &c, Rect r) {
     if (r.height <= 0)
       return;
-    c.fill({r.x, r.y, r.width, 1}, "surface");
+    c.fill({r.x, r.y, r.width, 1}, "menu.surface");
     auto l = bar_layout(r.width);
     for (const auto &cell : l.cells) {
       c.fill({r.x + cell.start, r.y, cell.width, 1}, cell.role);
       c.write(r.x + cell.start, r.y, cell.text, cell.role, false, cell.width,
               false);
+      draw_mnemonic(c, r.x + cell.start, r.y, items_[data_.index.at(cell.id)], cell.role, cell.text, 1);
     }
     if (l.previous)
-      c.write(r.x, r.y, "<", "hint", false, 1);
+      c.write(r.x, r.y, "<", "menu.surface", false, 1);
     if (l.next)
-      c.write(r.x + r.width - 1, r.y, ">", "hint", false, 1);
+      c.write(r.x + r.width - 1, r.y, ">", "menu.surface", false, 1);
   }
 };
 inline Rect menu_placement(Rect anchor, Rect viewport, int width, int height) {

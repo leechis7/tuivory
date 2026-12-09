@@ -69,7 +69,10 @@ def svg(data):
             out.append(f'<rect x="{x*8}" y="{y*18}" width="8" height="18" fill="{bg}"/>')
     for y,row in enumerate(rows):
         for x,(g,(fg,bg,bold,dim,underline,italic))in enumerate(row):
-            if g and g!=' ':out.append(f'<text x="{x*8}" y="{y*18+14}" fill="{fg}" font-weight="{"bold"if bold else"normal"}" font-style="{"italic"if italic else"normal"}" opacity="{0.6 if dim else 1}" text-decoration="{"underline"if underline else"none"}">{html.escape(g)}</text>')
+            if g and g!=' ':out.append(f'<text x="{x*8}" y="{y*18+14}" fill="{fg}" font-weight="{"bold"if bold else"normal"}" font-style="{"italic"if italic else"normal"}" opacity="{0.6 if dim else 1}">{html.escape(g)}</text>')
+            if g and underline:
+                width = max(1, wcswidth(g)) * 8
+                out.append(f'<rect x="{x*8}" y="{y*18+15}" width="{width}" height="1" fill="{fg}" opacity="{0.6 if dim else 1}"/>')
     if cursor_visible and 0<=cursor_x<72 and 0<=cursor_y<18:out.append(f'<rect x="{cursor_x*8}" y="{cursor_y*18}" width="8" height="18" fill="none" stroke="#00a0ff"/>')
     out.append('</svg>');return '\n'.join(out)+'\n'
 

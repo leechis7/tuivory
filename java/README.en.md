@@ -16,7 +16,7 @@ From a repository checkout, run the following commands.
 
 ```sh
 make build-java
-java -jar .cache/packages/java/tuivory-0.12.7.jar --demo tree --lang en
+java -jar .cache/packages/java/tuivory-0.12.8.jar --demo tree --lang en
 ```
 
 The default example accepts a command followed by Enter. The optional POSIX raw session uses the system’s `stty` and `/dev/tty`. Use `--snapshot` for noninteractive output and `--ascii`, `--theme` or `--colors` to compare presentation.
