@@ -15,6 +15,7 @@ TVR-15·16·30·31·32의 구현입니다. Python·TS/JS·C·C++·Java가 각 �
 | 행·출력 | `layout/draw` | 동일 | `tui_menu_layout/draw` | 동일 | 동일 |
 | 메뉴바 | `bar_layout/handle_bar/bar_click/draw_bar` | `barLayout/handleBar/barClick/drawBar` | `tui_menu_bar_layout/handle_bar/bar_click/draw_bar` | Python과 동일 | TS와 동일 |
 | 팝업 출력 | `draw_popup` | `drawPopup` | `tui_menu_draw_popup` | `draw_popup` | `drawPopup` |
+| 팝업 앵커(0.12.8) | `popup_anchor(bar, source)` | `popupAnchor(bar, source)` | `tui_menu_popup_anchor(menu, bar, source)` | `popup_anchor(bar, source)` | `popupAnchor(bar, source)` |
 | 위치 계산 | `menu_placement` | `menuPlacement` | `tui_menu_placement` | `menu_placement` | `menuPlacement` |
 
 `MenuItem`은 `id/parent/label/secondary/shortcut/mnemonic/icon/ascii_icon/disabled/separator`를 가집니다. Java의 ASCII 아이콘은 `asciiIcon`입니다. 원본은 복사하며 갱신은 안정 ID를 기준으로 현재 경로와 탐색 후보를 보존합니다. 열린 상위 항목이 삭제·재배치·비활성화되거나 자식을 잃으면 `close` 이벤트를 반환합니다. 잘못된 갱신은 기존 상태를 보존합니다.
@@ -27,9 +28,19 @@ C는 `tui_menu_free`로 해제합니다. `tui_menu_title`의 문자열은 `tui_s
 
 `open(id, return_id)`로 메뉴바의 가지를 열고, 빈 ID로 문맥 메뉴의 최상위를 엽니다. TS/Java의 인수 이름은 `returnId`입니다. `handle(action, text, height)`는 `next/previous/first/last/page_down/page_up`, 방향키·Home/End 별칭, `activate/right`, `back/left/cancel`, `mnemonic`을 받습니다. 비활성 항목과 구분선은 이동·클릭·실행에서 제외합니다. 하위 메뉴에는 뒤로 행을 제공합니다.
 
-메뉴는 **선택·열림 상태**로 표현하며 별도 포커스 강조·밑줄·하드웨어 커서를 그리지 않습니다. 메뉴바 탐색과 클릭은 `open_request`를 반환하며, 앱이 실제 호출 위치를 넣어 `open`합니다. 실행은 `activate`와 항목 ID·복귀 ID를 반환하고 메뉴를 닫습니다. 앱이 업무 동작과 [Focus](language-focus.md) 범위의 열기/닫기를 연결합니다. 전역 F10·Escape 정책, 화면 전체, 메뉴 내용, 외부 클릭의 닫기 승인도 앱이 결정합니다.
+메뉴는 **선택·열림 상태**로 표현하며 영문 단축문자만 밑줄로 표시하며 별도의 포커스 장식이나 커서를 그리지 않습니다. 메뉴바 탐색과 클릭은 `open_request`를 반환하며, 앱이 실제 호출 위치를 넣어 `open`합니다. 실행은 `activate`와 항목 ID·복귀 ID를 반환하고 메뉴를 닫습니다. 앱이 업무 동작과 [Focus](language-focus.md) 범위의 열기/닫기를 연결합니다. 전역 F10·Escape 정책, 화면 전체, 메뉴 내용, 외부 클릭의 닫기 승인도 앱이 결정합니다.
 
-`draw_popup(canvas, rect, title, padding, ascii)`는 앱이 준 사각형에 단일 테두리와 여백을 그린 뒤 **항목 클릭에 사용할 내용 영역**을 반환합니다. Python은 `padding/ascii`가 키워드 인수이며 C는 마지막 `content` 출력 인수를 사용합니다. 기본 여백은 1칸이고 작은 영역에서는 줄입니다. C/Java는 여백 인수를 명시합니다. [선택적 팝업 그림자](language-popups.md)도 제공합니다.
+팝업 그리기 함수는 클릭 판정에 사용할 내용 영역을 반환합니다. 기본 여백은 한 칸이며 좁은 창에서는 줄입니다. C와 Java는 여백을 명시합니다. 아래 다섯 SDK는 0.12.8부터 메뉴 전용 색·한글 괄호 및 영문 밑줄 단축문자·선택형 이중선을 제공합니다. 0.12.7까지의 패키지는 기존 색, 단축문자 앞 공백, 단일선을 사용합니다.
+
+SDK | 팝업 이중선 설정
+--- | ---
+Python | `menu.draw_popup(canvas, area, title, border="double")`
+TypeScript / JavaScript | `menu.drawPopup(canvas, area, title, 1, false, "double")`
+C | `tui_menu_draw_popup_with_border(menu, canvas, area, title, 1, false, TUI_MENU_BORDER_DOUBLE, &content)`
+C++ | `menu.draw_popup(canvas, area, title, 1, false, MenuBorder::Double)`
+Java | `menu.drawPopup(canvas, area, title, 1, false, MenuBorder.DOUBLE)`
+
+기존 호출은 단일선을 그립니다. 테두리 설정은 포커스와 독립적이고 ASCII 모드에서는 두 설정 모두 ASCII 테두리가 됩니다. 메뉴가 빈칸까지 채우고 일반·선택·비활성을 공통 색으로 구분합니다. 메뉴 바 팝업은 현재 항목의 셀 범위, 문맥 팝업은 호출 위치에 맞춥니다. [메뉴 동작](menus.md) · [선택적 그림자](language-popups.md)
 
 위치 계산은 anchor 아래를 우선하고 공간이 부족하면 위로 뒤집은 뒤 viewport 안으로 제한합니다. 크기를 다시 계산하면 최신 반환 영역으로 클릭 좌표도 갱신해야 합니다. 긴 항목은 `~`로 생략하고 단축키·하위 메뉴 표시는 오른쪽에 배치합니다. 메뉴바는 넘침 화살표와 선택 항목 가시성을 제공합니다.
 
@@ -37,7 +48,7 @@ C는 `tui_menu_free`로 해제합니다. `tui_menu_title`의 문자열은 `tui_s
 
 언어별 통합 예제에서 `--demo menu` 또는 `--demo context-menu`를 선택합니다. `--lang ko|en --theme dark|light|blackwhite --colors 8|16|256|truecolor --ascii`를 공통으로 제공합니다. Python·JS·C·C++ 예제는 F10 토글·Shift+F10·우클릭 위치의 문맥 메뉴·방향키·Enter·Escape를 연결합니다. Java는 일반 JVM 줄 입력으로 `down`, `activate`, `cancel`, `f10`, `context 52 14`, `insert Z`, `quit`을 Enter로 실행합니다. Java 줄 입력을 raw 마우스 지원으로 표현하지 않습니다.
 
-예제의 `+`는 팝업 호출 위치입니다. 열린 동안 배경 편집기에 입력/클릭을 전달하지 않으며 닫으면 편집기의 실제 커서를 복원합니다. 팝업 아래 두 칸 문자 배경은 테두리 양쪽 클리핑을 검사하기 위한 DB 없는 데이터입니다.
+메뉴 예제는 기본 단일선을, 문맥 메뉴 예제는 이중선을 사용합니다. 예제의 `+`는 팝업 호출 위치입니다. 열린 동안 배경 편집기에 입력/클릭을 전달하지 않으며 닫으면 편집기의 실제 커서를 복원합니다. 팝업 아래 두 칸 문자 배경은 테두리 양쪽 클리핑을 검사하기 위한 DB 없는 데이터입니다.
 
 [공유 메뉴 사례](../design/menu-cases.json), 잘못된 원본의 원자성, 좁은 행·메뉴바·위치, 12팔레트, C/C++ 메모리 검사·정적 외부 적용 앱·JAR·wheel/npm과 실제 PTY 출력을 검사합니다. [검증 기록](evidence/language-menu-results.json)은 로컬·CI·dev 병합·제품 게시를 구분합니다.
 

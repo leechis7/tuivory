@@ -12,7 +12,7 @@ Dark, light and monochrome are theme choices. The 8-color, 16-color, 256-color a
 
 ## State and focus
 
-Selection identifies the item the user chose. Focus identifies the destination of the next input. Selection and edit cues survive a focus change. Menus use a single border and show the current item and open path. Bordered navigation and editing regions show focus with a double border, or a title marker in ASCII. [Focus](focus.en.md) · [Menus](menus.en.md)
+Selection identifies the item the user chose. Focus identifies the destination of the next input. Selection and edit cues survive a focus change. Menus show the selected item and open path. Mnemonics appear as `파일(F)` in Korean and <u>F</u>ile in English. Use `menu.surface` for the bar, popup frame and empty space. Popups default to a single border and accept a double border independently of focus (0.12.8 · TVR-38). Bordered navigation and editing regions show focus with a double border, or a title marker in ASCII. [Focus](focus.en.md) · [Menus](menus.en.md)
 
 Disabled items skip focus, activation and clicks. On the default surface, 8-color profiles use the `Dim` intensity attribute and 16-color or richer profiles use a gray foreground. On other surfaces, apply `Dim` when the final foreground matches ordinary text after contrast correction. Checkboxes, radio buttons and checkable menu items keep their selection markers. [Disabled states](disabled-states.en.md)
 

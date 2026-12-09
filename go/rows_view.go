@@ -22,7 +22,7 @@ type RowsView struct {
 	Pointer     func(ComponentLine, int)
 	palette     Palette
 	visible     []ComponentLine
-	hideFocus   bool
+	menu        bool
 	// PreserveBackgrounds keeps explicit row/span backgrounds for grid or custom composition.
 	PreserveBackgrounds bool
 	Mouse               func(tview.MouseAction, *tcell.EventMouse, func(tview.Primitive)) (bool, tview.Primitive)
@@ -37,11 +37,11 @@ func (v *RowsView) AtTabBoundary(previous bool) bool {
 }
 
 func NewRowsView(rows func(int, int) []ComponentLine, palette Palette) (*RowsView, error) {
-	p, e := componentPalette(GridPalette(palette), "surface", "body", "hint", "field", "button", "error", "selection", "disabled", "edited", "header", "info", "success", "warning")
-	if e != nil {
-		return nil, e
+	v := &RowsView{Box: tview.NewBox(), Rows: rows}
+	if err := v.SetPalette(palette); err != nil {
+		return nil, err
 	}
-	return &RowsView{Box: tview.NewBox(), Rows: rows, palette: p}, nil
+	return v, nil
 }
 func (v *RowsView) releaseCursor() {
 	if v.cursorOwned && v.cursorScreen != nil {
@@ -60,7 +60,12 @@ func (v *RowsView) Draw(screen tcell.Screen) {
 
 	screen = WideSafeScreen(screen)
 	x, y, w, h := v.GetInnerRect()
-	fillComponent(screen, x, y, w, h, v.palette["surface"].Style())
+	if v.menu {
+		left, top, width, height := v.GetRect()
+		fillComponent(screen, left, top, width, height, v.palette["menu.surface"].Style())
+	} else {
+		fillComponent(screen, x, y, w, h, v.palette["surface"].Style())
+	}
 	v.visible = v.Rows(w, h)
 	for i, line := range v.visible {
 		if i >= h {
@@ -77,11 +82,12 @@ func (v *RowsView) Draw(screen tcell.Screen) {
 		if !v.PreserveBackgrounds {
 			style = componentStyle(v.palette, line.Role)
 		}
-		drawTreeText(screen, x, y+i, w, 0, line.Text, style.Underline(line.Focused && !v.hideFocus && v.HasFocus()))
+		drawTreeText(screen, x, y+i, w, 0, line.Text, style.Underline(line.Focused && !v.menu && v.HasFocus()))
 		for _, span := range line.Spans {
 			start := max(0, min(w, span.Start))
 			width := min(max(0, span.Width), w-start)
 			role, dim := strings.CutPrefix(span.Role, "grid.dim:")
+			role, mnemonic := strings.CutPrefix(role, "menu.mnemonic:")
 			if strings.HasPrefix(role, "syntax.") {
 				role = SyntaxPaletteRole(role)
 			}
@@ -103,7 +109,7 @@ func (v *RowsView) Draw(screen tcell.Screen) {
 			if dim {
 				style = style.Dim(true)
 			}
-			if span.Focused && !v.hideFocus && v.HasFocus() {
+			if mnemonic || (span.Focused && !v.menu && v.HasFocus()) {
 				style = style.Underline(true)
 			}
 			fillComponent(screen, x+start, y+i, width, 1, style)
@@ -149,12 +155,12 @@ func (v *RowsView) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, fun
 		row := y - top
 		if row >= 0 && row < len(v.visible) && (v.Click != nil || v.Pointer != nil) {
 			line := v.visible[row]
-			if line.Role == "disabled" {
+			if line.Role == "disabled" || line.Role == "menu.disabled" {
 				return true, v
 			}
 			left, _, _, _ := v.GetInnerRect()
 			for _, span := range line.Spans {
-				if span.Role == "disabled" && x-left >= span.Start && x-left < span.Start+span.Width {
+				if (span.Role == "disabled" || span.Role == "menu.disabled") && x-left >= span.Start && x-left < span.Start+span.Width {
 					return true, v
 				}
 			}
@@ -549,6 +555,7 @@ func (v *RowsView) SetPalette(palette Palette) error {
 	if e != nil {
 		return e
 	}
+	addLegacyMenuRoles(copy)
 	v.palette = copy
 	return nil
 }

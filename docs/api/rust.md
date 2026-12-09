@@ -1,4 +1,4 @@
-# Rust API — source (0.12.7)
+# Rust API — source (0.12.8)
 
 **한국어 (기본)** · [English](rust.en.md)
 
@@ -3185,6 +3185,7 @@ pub fn stack_rects(
 
 ```rust
 pub struct Menu {
+    pub popup_border: MenuPopupBorder,
     pub back_label: String,
     pub empty_label: String,
     // Private fields omitted.
@@ -3345,6 +3346,15 @@ pub fn bar_layout(&mut self, width: usize) -> MenuBarLayout;
 
 
 
+#### tuivory::menu::Menu::popup_anchor
+
+```rust
+pub fn popup_anchor(&mut self, bar: CellRect, source: CellRect) -> CellRect;
+```
+
+Anchor a bar-opened popup to its visible root cell. Context and nested
+context menus keep the source rectangle supplied by the host.
+
 #### tuivory::menu::Menu::bar_click
 
 ```rust
@@ -3413,6 +3423,19 @@ pub struct MenuItem {
 ```
 
 
+
+
+### tuivory::menu::MenuPopupBorder
+
+```rust
+pub enum MenuPopupBorder {
+    #[default]
+    Single,
+    Double,
+}
+```
+
+Menu popup border, independent of selection and host focus.
 
 
 ### tuivory::menu::menu_placement

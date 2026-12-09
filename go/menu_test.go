@@ -84,7 +84,7 @@ func TestMenuValidationAndStateUpdate(t *testing.T) {
 	if err != nil || e.Kind != "close" || e.ReturnID != "origin" || m.Opened() {
 		t.Fatal("removed/disabled ancestor must restore caller", e, err)
 	}
-	for _, invalid := range [][]ui.MenuItem{{{ID: "@back"}}, {{ID: "a", Parent: "b"}, {ID: "b", Parent: "a"}}, {{ID: "a", Parent: "missing"}}, {{ID: "a", Mnemonic: "f"}, {ID: "b", Mnemonic: "F"}}, {{ID: "a", Separator: true}, {ID: "b", Parent: "a"}}} {
+	for _, invalid := range [][]ui.MenuItem{{{ID: "unicode", Mnemonic: "K"}}, {{ID: "@back"}}, {{ID: "a", Parent: "b"}, {ID: "b", Parent: "a"}}, {{ID: "a", Parent: "missing"}}, {{ID: "a", Mnemonic: "f"}, {ID: "b", Mnemonic: "F"}}, {{ID: "a", Separator: true}, {ID: "b", Parent: "a"}}} {
 		if _, e := ui.NewMenu(invalid); e == nil {
 			t.Fatal("invalid tree accepted")
 		}
@@ -176,7 +176,7 @@ func TestMenuPhysicalOutputAndLocalKeys(t *testing.T) {
 				outputCell(t, s, 39, 2, "Q")
 				outputCell(t, s, 2, 2, " ")
 				outputCell(t, s, 35, 2, " ")
-				if style := outputCell(t, s, 3, 1, ">"); style != p["selection"].Style() {
+				if style := outputCell(t, s, 3, 1, ">"); style != p["menu.selection"].Style() {
 					t.Fatal("selection style differs", theme, profile)
 				}
 				if m.FocusedID() != "new" || m.ReturnID() != "origin" {
@@ -269,11 +269,11 @@ func TestMenuPopupSingleBorderPreservesInputFocus(t *testing.T) {
 					if ascii {
 						corner = "+"
 					}
-					if style := outputCell(t, s, 3, 1, corner); style != p["hint"].Style() {
+					if style := outputCell(t, s, 3, 1, corner); style != p["menu.surface"].Style() {
 						t.Fatal("menu border has focus decoration", theme, profile, focused)
 					}
 					outputCell(t, s, 4, 1, "M")
-					if style := outputCell(t, s, 5, 3, ">"); style != p["selection"].Style() {
+					if style := outputCell(t, s, 5, 3, ">"); style != p["menu.selection"].Style() {
 						t.Fatal("selected item must not need focus styling", theme, profile, focused)
 					}
 					if panel.HasFocus() != focused {

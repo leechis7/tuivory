@@ -107,8 +107,10 @@ typedef struct {
 } MenuPopupPaint;
 static TuiResult menu_popup_paint(void *context, TuiCanvas *child) {
   MenuPopupPaint *p = context;
-  return tui_menu_draw_popup(p->host->menu, child, tui_canvas_bounds(child),
-                             p->title, 1, p->ascii, &p->local);
+  TuiMenuBorder border = p->host->context && !p->host->shadow_demo
+                             ? TUI_MENU_BORDER_DOUBLE : TUI_MENU_BORDER_SINGLE;
+  return tui_menu_draw_popup_with_border(p->host->menu, child, tui_canvas_bounds(child),
+                                         p->title, 1, p->ascii, border, &p->local);
 }
 static void menu_demo_draw(MenuDemo *h, TuiCanvas *c, TuiRect area, int ascii) {
   h->area = area;
@@ -156,8 +158,10 @@ static void menu_demo_draw(MenuDemo *h, TuiCanvas *c, TuiRect area, int ascii) {
                        ? h->anchor
                        : (TuiRect){area.x + (h->context ? area.width / 2 : 1),
                                    area.y + (h->context ? 5 : 0), 1, 1};
-  if (h->context || h->anchored)
+  if (h->context || h->anchored) {
     tui_canvas_write(c, anchor.x, anchor.y, "+", "warning", 0, 1);
+  }
+  anchor = tui_menu_popup_anchor(h->menu, h->bar, anchor);
   h->content = (TuiRect){0};
   if (tui_menu_opened(h->menu)) {
     int width = 0, height = 0;

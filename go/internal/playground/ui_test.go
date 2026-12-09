@@ -247,6 +247,10 @@ func TestRenderedTextContrastAcrossProfiles(t *testing.T) {
 						if fg == ui.palette["disabled"].FG && bg == ui.palette["surface"].BG {
 							target = 2.0
 						}
+						menuDisabled := ui.palette["menu.disabled"]
+						if page == 1 && fg == menuDisabled.FG && bg == menuDisabled.BG {
+							target = 2.0
+						}
 						if ratio := (high + .05) / (low + .05); ratio < target {
 							t.Fatalf("text contrast %.2f at %s/%s page%d %d,%d %q", ratio, theme, profile, page, x, y, r)
 						}

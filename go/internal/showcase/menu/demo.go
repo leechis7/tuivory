@@ -212,14 +212,9 @@ func Run(args []string) {
 	}}
 	root.drawPopup = func(screen ui.Screen) {
 		x, y, w, h := root.GetRect()
-		anchor := ui.CellRect{X: x + 4, Y: y + 3, Width: 1, Height: 1}
-		if path := menu.Path(); len(path) > 0 {
-			for _, c := range menu.BarLayout(w).Cells {
-				if c.ID == path[0] {
-					anchor = ui.CellRect{X: x + c.Start, Y: y + 1, Width: c.Width, Height: 1}
-				}
-			}
-		}
+		source := ui.CellRect{X: x + 4, Y: y + 3, Width: 1, Height: 1}
+		bx, by, bw, bh := bar.GetInnerRect()
+		anchor := menu.PopupAnchor(ui.CellRect{X: bx, Y: by, Width: bw, Height: bh}, source)
 		mw, mh := menu.ContentSize()
 		plan := ui.PopupPlacement(anchor, ui.CellRect{X: x, Y: y, Width: w, Height: h}, min(52, max(24, mw+4)), mh+4, shadowOptions)
 		r := plan.Bounds

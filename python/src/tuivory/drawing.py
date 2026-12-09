@@ -102,10 +102,11 @@ class Palette:
         if role not in self.roles:
             raise ValueError(f"unknown role: {role}")
         token = self.roles[role]
-        disabled = role == "disabled"
+        disabled = role in ("disabled", "menu.disabled")
+        normal = "menu.surface" if role == "menu.disabled" else "body"
         return Style(token["foreground"], token["background"],
                      token["fontWeight"] == "bold" and not disabled,
-                     disabled and token["foreground"] == self.roles["body"]["foreground"],
+                     disabled and token["foreground"] == self.roles[normal]["foreground"],
                      focused and not disabled)
 
 
@@ -202,13 +203,16 @@ class Canvas:
             self.write(rect.x, y, " " * max(0, rect.width), role, width=rect.width, preserve_background=False)
 
     def panel(self, rect: Rect, title: str = "", focused: bool = False, ascii: bool = False) -> Rect:
-        self.fill(rect)
+        role = "focus.border" if focused else "hint"
+        return self._frame(rect, title, focused, ascii, "surface",
+                           self.palette.text_on_surface(role, self.surface_role))
+
+    def _frame(self, rect: Rect, title: str, double: bool, ascii: bool, surface: str, style: Style) -> Rect:
+        self.fill(rect, surface)
         if rect.width < 2 or rect.height < 2:
             return Rect(rect.x, rect.y, 0, 0)
         a, b, c, d, horizontal, vertical = ("+", "+", "+", "+", "-", "|") if ascii else (
-            ("╔", "╗", "╚", "╝", "═", "║") if focused else ("┌", "┐", "└", "┘", "─", "│"))
-        role = "focus.border" if focused else "hint"
-        style=self.palette.text_on_surface(role,self.surface_role)
+            ("╔", "╗", "╚", "╝", "═", "║") if double else ("┌", "┐", "└", "┘", "─", "│"))
         self.write_style(rect.x, rect.y, a + horizontal * (rect.width - 2) + b, style)
         self.write_style(rect.x, rect.y + rect.height - 1, c + horizontal * (rect.width - 2) + d, style)
         for y in range(rect.y + 1, rect.y + rect.height - 1):

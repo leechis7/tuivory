@@ -13,8 +13,11 @@ impl<'a> RowsWidget<'a> {
     pub fn preserve_backgrounds(self) -> RawRowsWidget<'a> {
         RawRowsWidget(self)
     }
-    fn render_rows(self, area: Rect, buf: &mut Buffer, preserve: bool) {
-        let base = self.styles.role("surface").expect("surface role");
+    pub(super) fn render_menu(self, area: Rect, buf: &mut Buffer) {
+        self.render_rows(area, buf, true, "menu.surface")
+    }
+    fn render_rows(self, area: Rect, buf: &mut Buffer, preserve: bool, surface: &str) {
+        let base = self.styles.role(surface).expect("surface role");
         // Repair pre-existing wide glyphs intersecting either horizontal edge.
         let bounds = buf.area;
         let area = area.intersection(bounds);
@@ -22,16 +25,7 @@ impl<'a> RowsWidget<'a> {
             return;
         }
         for y in area.y..area.bottom() {
-            if area.x > bounds.x && crate::components::cells(buf[(area.x - 1, y)].symbol()) > 1 {
-                buf[(area.x - 1, y)].set_symbol(" ");
-            }
-            if area.right() > area.x
-                && area.right() < bounds.right()
-                && crate::components::cells(buf[(area.right() - 1, y)].symbol()) > 1
-            {
-                buf[(area.right(), y)].set_symbol(" ");
-            }
-
+            super::shadow::repair_edges(buf, area, y);
             for x in area.x..area.right() {
                 buf[(x, y)].set_symbol(" ").set_style(base);
             }
@@ -65,6 +59,8 @@ impl<'a> RowsWidget<'a> {
                     .role
                     .strip_prefix("grid.dim:")
                     .map_or((span.role.as_str(), false), |role| (role, true));
+                let mnemonic = role.strip_prefix("menu.mnemonic:");
+                let role = mnemonic.unwrap_or(role);
                 let mut style = if preserve {
                     self.styles.role(role)
                 } else {
@@ -74,7 +70,7 @@ impl<'a> RowsWidget<'a> {
                 if dim {
                     style = style.add_modifier(Modifier::DIM);
                 }
-                if span.focused && self.focused {
+                if mnemonic.is_some() || (span.focused && self.focused) {
                     style = style.add_modifier(Modifier::UNDERLINED)
                 }
                 let x = area.x + start as u16;
@@ -95,12 +91,12 @@ impl<'a> RowsWidget<'a> {
 }
 impl Widget for RowsWidget<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        self.render_rows(area, buf, false)
+        self.render_rows(area, buf, false, "surface")
     }
 }
 impl Widget for RawRowsWidget<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        self.0.render_rows(area, buf, true)
+        self.0.render_rows(area, buf, true, "surface")
     }
 }
 pub struct FormWidget<'a> {

@@ -237,7 +237,7 @@ fn twelve_palettes_and_overlay_output() {
                 assert_eq!(terminal.backend().buffer()[(38, 2)].symbol(), "界");
                 let active = &terminal.backend().buffer()[(5, 3)];
                 assert_eq!(active.symbol(), ">");
-                let selection = styles.role("selection").unwrap();
+                let selection = styles.role("menu.selection").unwrap();
                 assert_eq!(Some(active.fg), selection.fg);
                 assert_eq!(Some(active.bg), selection.bg);
                 assert!(
@@ -284,10 +284,20 @@ fn twelve_palettes_and_overlay_output() {
 fn empty_depth_and_count_limits() {
     let mut m = Menu::new(vec![]).unwrap();
     m.open("", "editor");
-    let (_, h) = m.content_size();
+    m.empty_label = "비어 있는 메뉴 항목 안내".into();
+    let (w, h) = m.content_size();
+    assert_eq!(w, tuivory::components::cells(&m.empty_label));
     assert_eq!(h, 1);
     assert_eq!(m.layout(20, h, false).len(), 1);
     assert!(m.handle("activate", "", h).is_none());
+    m.set_items(vec![MenuItem {
+        id: "divider".into(),
+        separator: true,
+        ..Default::default()
+    }])
+    .unwrap();
+    assert_eq!(m.content_size(), (12, 1));
+    assert_eq!(m.layout(12, 1, false)[0].value, "@separator");
     let mut items = vec![];
     let mut parent = String::new();
     for n in 0..32 {
@@ -318,4 +328,298 @@ fn empty_depth_and_count_limits() {
         ..Default::default()
     });
     assert!(Menu::new(many).is_err());
+}
+
+#[test]
+fn mnemonic_width_matches_bar_hits_popup_anchors_and_nested_context() {
+    use tuivory::components::cells;
+    let source = CellRect {
+        x: 28,
+        y: 11,
+        width: 2,
+        height: 1,
+    };
+    for (name, edit, open) in [("파일", "편집", "열기"), ("File", "Edit", "Open")] {
+        let root = if name.is_ascii() {
+            name.into()
+        } else {
+            format!("{name}(F)")
+        };
+        let mut items = fixture().items;
+        items[0].label = name.into();
+        items[1].label = open.into();
+        items[8].label = format!("{edit} 한글界😀{edit}{edit}{edit}{edit}{edit}{edit}");
+        let mut m = Menu::new(items).unwrap();
+        for width in [80, 9, 80] {
+            let bar = CellRect {
+                x: 3,
+                y: 2,
+                width,
+                height: 1,
+            };
+            m.open("file", "editor");
+            let bar_cells = m.bar_layout(width).cells;
+            let first = &bar_cells[0];
+            assert_eq!(first.width, (cells(&root) + 2).min(width - 2));
+            if width == 80 {
+                assert_eq!(first.text, format!(" {root} "));
+                let next = &bar_cells[1];
+                assert_eq!(next.start, first.start + first.width);
+                assert_eq!(m.bar_click(next.start, width).unwrap().id, next.id);
+                m.open("edit", "editor");
+                assert_eq!(m.popup_anchor(bar, source).x, bar.x + next.start);
+            }
+            let hit = m.bar_click(first.start + first.width - 1, width).unwrap();
+            assert_eq!(hit.id, "file");
+            m.open(&hit.id, "editor");
+            let anchor = m.popup_anchor(bar, source);
+            assert_eq!((anchor.x, anchor.width), (bar.x + first.start, first.width));
+            assert_eq!(
+                menu_placement(
+                    anchor,
+                    CellRect {
+                        width: 80,
+                        height: 20,
+                        ..Default::default()
+                    },
+                    20,
+                    6
+                )
+                .y,
+                bar.y + 1
+            );
+            assert!(m.focus("new"));
+            let (w, h) = m.content_size();
+            let rows = m.layout(w, h, false);
+            let row = &rows[0];
+            let row_label = if open.is_ascii() {
+                format!("> {open}")
+            } else {
+                format!("> {open}(N)")
+            };
+            assert_eq!(row.spans[0].text, row_label);
+            assert_eq!(row.spans[1].text, " Ctrl+N");
+            assert_eq!(row.spans[1].start + cells(&row.spans[1].text), w);
+            let nested = m.click("recent").unwrap();
+            assert_eq!(nested.kind, "open");
+            assert_eq!(m.popup_anchor(bar, source), anchor);
+            assert_eq!(m.close().unwrap().return_id, "editor");
+
+            m.open("", "source-cell");
+            assert_eq!(m.popup_anchor(bar, source), source);
+            m.click("file").unwrap();
+            assert_eq!(m.popup_anchor(bar, source), source);
+            assert!(m.click("off").is_none());
+            assert_ne!(m.focused_id(), "off");
+            m.click("recent").unwrap();
+            assert_eq!(m.popup_anchor(bar, source), source);
+            let e = m.click("a").unwrap();
+            assert_eq!(
+                (e.kind.as_str(), e.return_id.as_str()),
+                ("activate", "source-cell")
+            );
+        }
+    }
+}
+
+#[cfg(feature = "ratatui")]
+#[test]
+fn menu_uses_opaque_roles_and_its_own_border_on_the_terminal_buffer() {
+    use ratatui::{
+        Terminal,
+        backend::TestBackend,
+        layout::Rect,
+        style::{Modifier, Style},
+        widgets::Paragraph,
+    };
+    use tuivory::{
+        ColorProfile, Theme,
+        menu::MenuPopupBorder,
+        ratatui::{MenuBarWidget, MenuPopupWidget, Styles},
+    };
+    for theme in [Theme::Dark, Theme::Light, Theme::Blackwhite] {
+        for profile in [
+            ColorProfile::Ansi8,
+            ColorProfile::Ansi16,
+            ColorProfile::Indexed256,
+            ColorProfile::Truecolor,
+        ] {
+            let styles = Styles::new(theme, profile).unwrap();
+            let surface = styles.role("menu.surface").unwrap();
+            let selected = styles.role("menu.selection").unwrap();
+            let disabled = styles.role("menu.disabled").unwrap();
+            assert_ne!(surface.bg, styles.role("surface").unwrap().bg);
+            assert_ne!(surface.bg, selected.bg);
+            assert_ne!(surface, disabled);
+            for (label, new, unavailable, recent, edit, title) in [
+                (
+                    "파일",
+                    "신규",
+                    "사용 불가",
+                    "최근",
+                    "편집",
+                    "[목록] 아주 긴 제목 界😀".repeat(3),
+                ),
+                (
+                    "File",
+                    "New",
+                    "Unavailable",
+                    "Recent",
+                    "Edit",
+                    "[Menu] very long title".repeat(3),
+                ),
+            ] {
+                let mut items = fixture().items;
+                items[0].label = label.into();
+                items[1].label = new.into();
+                items[3].label = unavailable.into();
+                items[4].label = recent.into();
+                items[8].label = edit.into();
+                items.push(MenuItem {
+                    id: "off-root".into(),
+                    label: unavailable.into(),
+                    disabled: true,
+                    ..Default::default()
+                });
+                let mut m = Menu::new(items).unwrap();
+                m.open("file", "editor");
+                let inactive = m.bar_layout(40).cells.last().unwrap().start;
+                assert!(m.bar_click(inactive, 40).is_none());
+                assert_eq!(m.bar_focused_id(), "file");
+                for ascii in [false, true] {
+                    for border in [MenuPopupBorder::Single, MenuPopupBorder::Double] {
+                        m.popup_border = border;
+                        let mut term = Terminal::new(TestBackend::new(40, 12)).unwrap();
+                        for width in [26, 8, 26] {
+                            let area = Rect::new(3, 1, width, 10);
+                            term.draw(|f| {
+                                let underlying = Style::default()
+                                    .add_modifier(Modifier::UNDERLINED | Modifier::REVERSED);
+                                for y in 0..12 {
+                                    f.render_widget(
+                                        Paragraph::new("界".repeat(20)).style(underlying),
+                                        Rect::new(0, y, 40, 1),
+                                    );
+                                }
+                                f.render_widget(
+                                    MenuBarWidget::new(&mut m, &styles),
+                                    Rect::new(0, 0, 40, 1),
+                                );
+                                f.render_widget(
+                                    MenuPopupWidget::new(&mut m, &styles, &title).ascii(ascii),
+                                    area,
+                                );
+                            })
+                            .unwrap();
+                            let buf = term.backend().buffer();
+                            let corners = match (ascii, border) {
+                                (true, _) => ["+", "+", "+", "+"],
+                                (false, MenuPopupBorder::Double) => ["╔", "╗", "╚", "╝"],
+                                (false, MenuPopupBorder::Single) => ["┌", "┐", "└", "┘"],
+                            };
+                            let right = area.right() - 1;
+                            let bottom = area.bottom() - 1;
+                            assert_eq!(
+                                [
+                                    buf[(3, 1)].symbol(),
+                                    buf[(right, 1)].symbol(),
+                                    buf[(3, bottom)].symbol(),
+                                    buf[(right, bottom)].symbol()
+                                ],
+                                corners
+                            );
+                            assert_eq!(buf[(4, 1)].symbol(), "[");
+                            assert!((4..right).any(|x| buf[(x, 1)].symbol() == "~"));
+                            for x in [2, area.right()] {
+                                assert_eq!(buf[(x, 2)].symbol(), " ");
+                            }
+                            for (p, style) in [
+                                ((39, 0), surface),
+                                ((inactive as u16, 0), disabled),
+                                ((1, 0), selected),
+                                ((3, 2), surface),
+                                ((4, 2), surface),
+                                ((5, 3), selected),
+                                ((5, 4), surface),
+                                ((5, 5), disabled),
+                                ((5, 6), surface),
+                                ((5, 8), surface),
+                            ] {
+                                let cell = &buf[p];
+                                assert_eq!(
+                                    (Some(cell.fg), Some(cell.bg), cell.modifier),
+                                    (style.fg, style.bg, style.add_modifier),
+                                    "{p:?} {theme:?}/{profile:?}"
+                                );
+                            }
+                            // A terminal displays each wide grapheme from its leading cell.
+                            // TestBackend can retain an earlier symbol in the hidden second cell.
+                            let visible = |mut x: u16, end: u16, y: u16| {
+                                let mut text = String::new();
+                                while x < end {
+                                    let symbol = buf[(x, y)].symbol();
+                                    text.push_str(symbol);
+                                    x += tuivory::components::cells(symbol).max(1) as u16;
+                                }
+                                text
+                            };
+                            let en = label.is_ascii();
+                            let root = if en {
+                                label.into()
+                            } else {
+                                format!("{label}(F)")
+                            };
+                            assert!(visible(1, 16, 0).starts_with(&format!(" {root} ")));
+                            assert_eq!(buf[(2, 0)].modifier.contains(Modifier::UNDERLINED), en);
+                            assert!(!buf[(3, 0)].modifier.contains(Modifier::UNDERLINED));
+                            if width == 26 {
+                                let row = visible(5, right - 1, 3);
+                                let name = if en { new.into() } else { format!("{new}(N)") };
+                                assert!(row.starts_with(&format!("> {name}")));
+                                assert_eq!(buf[(7, 3)].modifier.contains(Modifier::UNDERLINED), en);
+                                assert!(row.ends_with(" Ctrl+N"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn legacy_palette_supplies_menu_role_defaults() {
+    use tuivory::{CANDIDATE_JSON, ColorProfile, Theme, TokenDocument};
+    let mut json: serde_json::Value = serde_json::from_str(CANDIDATE_JSON).unwrap();
+    json["roles"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|role| !role.as_str().unwrap().starts_with("menu."));
+    for palette in json["palettes"].as_object_mut().unwrap().values_mut() {
+        palette
+            .as_object_mut()
+            .unwrap()
+            .retain(|role, _| !role.starts_with("menu."));
+    }
+    let palette = TokenDocument::from_json(&json.to_string())
+        .unwrap()
+        .palette(Theme::Dark, ColorProfile::Ansi8)
+        .unwrap();
+    assert_eq!(
+        palette.style("menu.surface").unwrap(),
+        palette.style("surface").unwrap()
+    );
+    assert_eq!(
+        palette.style("menu.selection").unwrap(),
+        palette.style("selection").unwrap()
+    );
+    let disabled = palette.style("menu.disabled").unwrap();
+    assert_eq!(
+        disabled.foreground,
+        palette.style("disabled").unwrap().foreground
+    );
+    assert_eq!(
+        disabled.background,
+        palette.style("menu.surface").unwrap().background
+    );
 }

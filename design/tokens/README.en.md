@@ -14,7 +14,16 @@
 }
 ```
 
-Top-level `roles` defines display order; `palettes` keys combine theme and capability, such as `dark-8`. Each palette contains every listed role exactly once. The bundled data has 3 themes × 4 profiles × 19 roles.
+Top-level `roles` defines display order; `palettes` keys combine theme and capability, such as `dark-8`. Each palette contains every listed role exactly once. The bundled data has 3 themes × 4 profiles × 22 roles.
+
+
+| Menu role | Cells painted |
+| --- | --- |
+| `menu.surface` | Bar, frame, popup padding, ordinary rows, separators and empty space |
+| `menu.selection` | Selected bar item or current popup row, including its shortcut |
+| `menu.disabled` | Disabled text on the menu background. Use Dim when the foreground matches normal menu text. |
+
+TVR-38 supplies these roles in every bundled theme and color depth. The reference contrast target is 4.5:1 for ordinary and selected text and 2:1 for disabled text. These roles are available in 0.12.8.
 
 - `foreground`/`background`: normalized decimal index strings or `#RRGGBB`. Profiles 8/16/256 allow indices 0–7/15/255 respectively. Truecolor accepts RGB and indices 0–255.
 - `referenceForeground`/`referenceBackground`: reference RGB for validation; these do not replace the user's ANSI palette.

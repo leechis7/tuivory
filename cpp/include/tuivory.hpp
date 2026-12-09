@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -424,23 +425,24 @@ public:
       throw std::invalid_argument("unknown role");
     const auto &p =
         detail::tui_palette_data[(theme_ * 4 + profile_) * role_count + i];
-    bool disabled = role == "disabled";
+    bool disabled = role == "disabled" || role == "menu.disabled";
     return {p[0], p[1], p[2] != 0 && !disabled, disabled && profile_ == 0, focused && !disabled};
   }
   Style text_on_surface(const std::string &role,
                         const std::string &surface = "surface",
                         bool focused = false) const {
     auto text = style(role), base = style(surface);
+    bool disabled = role == "disabled" || role == "menu.disabled";
     double current = color_contrast(text.foreground, base.background);
     text.background = base.background;
-    if (current < (role == "disabled" ? 2 : 4.5) &&
+    if (current < (disabled ? 2 : 4.5) &&
         color_contrast(base.foreground, base.background) > current)
       text.foreground = base.foreground;
-    if (role == "disabled") {
+    if (disabled) {
       text.bold = false;
       text.dim = text.dim || text.foreground == base.foreground;
     }
-    text.underline = focused && role != "disabled";
+    text.underline = focused && !disabled;
     return text;
   }
   Style control_on_surface(State state, const std::string &surface = "surface",
@@ -529,18 +531,23 @@ public:
   }
   Rect panel(Rect r, const std::string &title = "", bool focused = false,
              bool ascii = false) {
-    fill(r);
+    auto style = palette.text_on_surface(focused ? "focus.border" : "hint", surface_role);
+    return frame(r, title, focused, ascii, "surface", style);
+  }
+private:
+  friend class Menu;
+  Rect frame(Rect r, const std::string &title, bool double_line, bool ascii,
+             const std::string &surface, Style style) {
+    fill(r, surface);
     if (r.width < 2 || r.height < 2)
       return {r.x, r.y, 0, 0};
-    const auto role = focused ? "focus.border" : "hint";
     const std::vector<std::string> b =
         ascii     ? std::vector<std::string>{"+", "+", "+", "+", "-", "|"}
-        : focused ? std::vector<std::string>{"╔", "╗", "╚", "╝", "═", "║"}
+        : double_line ? std::vector<std::string>{"╔", "╗", "╚", "╝", "═", "║"}
                   : std::vector<std::string>{"┌", "┐", "└", "┘", "─", "│"};
     std::string h;
     for (int i = 0; i < r.width - 2; i++)
       h += b[4];
-    auto style = palette.text_on_surface(role, surface_role);
     write_style(r.x, r.y, b[0] + h + b[1], style);
     write_style(r.x, r.y + r.height - 1, b[2] + h + b[3], style);
     for (int y = r.y + 1; y < r.y + r.height - 1; y++) {
@@ -550,6 +557,7 @@ public:
     write_style(r.x + 2, r.y, clip(title, r.width - 4), style);
     return {r.x + 1, r.y + 1, r.width - 2, r.height - 2};
   }
+public:
   void set_cursor(int x, int y, int glyph_width = 1) {
     cursor_width_ = std::max(1, glyph_width);
     if (x >= 0 && (long long)x + std::max(1, glyph_width) <= width && y >= 0 &&

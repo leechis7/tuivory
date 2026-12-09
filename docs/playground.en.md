@@ -54,7 +54,7 @@ The mouse also operates choices, buttons, checkboxes, and the grid. Outside clic
 2. Press F2/F3 and confirm that values and selections remain.
 3. Press Enter in the grid's Name cell, enter a new value, press Tab, and Save. Look for `* Edited`.
 4. Press F4, switch theme with F2 while the popup is open, then return with Esc.
-5. Open the Color tokens view with F6 and compare foreground/background samples for 19 roles.
+5. Open the Color tokens view with F6 and compare foreground/background samples for 22 roles.
 
 Normal views need at least 80×24 cells. Below 100 columns the left menu is hidden; F6 still reaches every view. Smaller windows display a resize message. Restoring the size restores the existing popup and input state.
 
@@ -82,7 +82,7 @@ Go playground popups/choices use [TVR-14 shared drawing](overlay-drawing.en.md),
 
 ## Focused area borders
 
-Explorer/input/list/grid/token/help areas and normal dialogs use double borders while receiving input, reverting to single borders when focus moves. Preserve input/selection/scroll state; menus retain single borders. Go cards/dialogs already inherit tview double focus borders; 0.4.0 aligns explorer/token/help focus colors.
+Explorer/input/list/grid/token/help areas and normal dialogs use double borders while receiving input, reverting to single borders when focus moves. Preserve input/selection/scroll state; menus retain their configured border (single by default). Go cards/dialogs already inherit tview double focus borders; 0.4.0 aligns explorer/token/help focus colors.
 
 [Explorer](images/playground-explorer-en.svg) · [Grid](images/playground-grid-en.svg) · [Editing dialog](images/playground-edit-en.svg)
 

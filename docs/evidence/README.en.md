@@ -2,6 +2,8 @@
 
 [한국어 (default)](README.md) · **English**
 
+Menu rendering and input were checked across 336 combinations of seven SDKs, two UI languages, twelve palettes, and Unicode/ASCII. [TVR-38 verification](tvr38-menu-results.json)
+
 TVR-28 moves these records from root `evidence/` to `docs/evidence/`. Commands, hashes and paths in earlier records describe their original validation environment. Local `bin/validation/`, `bin/releases/` and `bin/worktrees/` data now live under the corresponding `.cache/validation/`, `.cache/releases/` and `.cache/worktrees/` paths; Rust build output uses `.cache/rust/`. For current commands, see [development](../development.en.md) and [unified examples](../examples.en.md).
 
 Distinguish calculations, simulations, and actual terminal observations. Mark unverified items as unverified. Use synthetic data instead of actual hostnames, accounts, passwords, or business data.

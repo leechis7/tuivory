@@ -2,13 +2,63 @@ package tuivory
 
 import "strings"
 
+func menuMnemonicIndex(i MenuItem) int {
+	if i.Mnemonic == "" || strings.IndexFunc(i.Label, func(r rune) bool { return r > 127 }) >= 0 {
+		return -1
+	}
+	return strings.Index(strings.ToLower(i.Label), strings.ToLower(i.Mnemonic))
+}
+
+func appendMenuMnemonic(spans []ComponentSpan, item MenuItem, span ComponentSpan, prefixWidth int) []ComponentSpan {
+	index := menuMnemonicIndex(item)
+	if item.Disabled || index < 0 {
+		return spans
+	}
+	offset := prefixWidth + index
+	glyph := item.Label[index : index+1]
+	if offset < span.Width && gridTextWidth(span.Text) > offset &&
+		strings.HasSuffix(gridFit(span.Text, offset+1, 0, "clip"), glyph) {
+		spans = append(spans, ComponentSpan{Start: span.Start + offset, Width: 1, Text: glyph, Role: "menu.mnemonic:" + span.Role})
+	}
+	return spans
+}
+
 func menuLabel(i MenuItem) string {
 	label := i.Label
-	if i.Mnemonic != "" {
-		label += " (" + strings.ToUpper(i.Mnemonic) + ")"
+	if i.Mnemonic != "" && menuMnemonicIndex(i) < 0 {
+		label += "(" + strings.ToUpper(i.Mnemonic) + ")"
 	}
 	return label
 }
+func menuRowPrefix(i MenuItem, focused, ascii bool) string {
+	prefix := "  "
+	if focused {
+		prefix = "> "
+	}
+	icon := i.Icon
+	if ascii {
+		icon = i.ASCIIIcon
+		if icon == "" && i.Icon != "" {
+			icon = "*"
+		}
+	}
+	if icon != "" {
+		prefix += icon + " "
+	}
+	if i.ID == "@back" {
+		prefix += "< "
+	}
+	return prefix
+}
+
+func menuRowLabel(i MenuItem, focused, ascii bool) string {
+	label := menuRowPrefix(i, focused, ascii) + menuLabel(i)
+	if i.Secondary != "" {
+		label += "  " + i.Secondary
+	}
+	return label
+}
+
 func (m *Menu) rows() []MenuItem {
 	rows := []MenuItem{}
 	if m.backAllowed() {
@@ -22,12 +72,25 @@ func (m *Menu) rows() []MenuItem {
 
 // ContentSize excludes the host panel's border/padding.
 func (m *Menu) ContentSize() (int, int) {
-	w := 12
 	rows := m.rows()
-	for _, i := range rows {
-		w = max(w, gridTextWidth(menuLabel(i))+gridTextWidth(i.Secondary)+gridTextWidth(i.Shortcut)+gridTextWidth(i.Icon)+8)
+	w := 0
+	if len(rows) == 0 {
+		w = gridTextWidth(m.EmptyLabel)
 	}
-	return min(4096, w), max(1, len(rows))
+	for _, i := range rows {
+		if i.Separator {
+			continue
+		}
+		size := max(gridTextWidth(menuRowLabel(i, false, false)), gridTextWidth(menuRowLabel(i, false, true)))
+		if shortcut := gridTextWidth(i.Shortcut); shortcut > 0 {
+			size += 1 + shortcut
+		}
+		if len(m.children[i.ID]) > 0 {
+			size += 2 // Space and submenu arrow.
+		}
+		w = max(w, size)
+	}
+	return max(12, min(4096, w)), max(1, len(rows))
 }
 func (m *Menu) Layout(width, height int, ascii bool) []ComponentLine {
 	if !m.opened || width <= 0 || height <= 0 {
@@ -38,7 +101,7 @@ func (m *Menu) Layout(width, height int, ascii bool) []ComponentLine {
 	m.reconcile()
 	rows := m.rows()
 	if len(rows) == 0 {
-		return []ComponentLine{{Text: CellText(m.EmptyLabel, width), Role: "hint"}}
+		return []ComponentLine{{Text: CellText(m.EmptyLabel, width), Role: "menu.surface"}}
 	}
 	at := 0
 	for n, i := range rows {
@@ -61,37 +124,17 @@ func (m *Menu) Layout(width, height int, ascii bool) []ComponentLine {
 			if ascii {
 				dash = "-"
 			}
-			out = append(out, ComponentLine{Text: strings.Repeat(dash, width), Role: "hint", Value: "@separator"})
+			out = append(out, ComponentLine{Text: strings.Repeat(dash, width), Role: "menu.surface", Value: "@separator"})
 			continue
 		}
 		focused := i.ID == m.FocusedID()
-		role := "surface"
+		role := "menu.surface"
 		if i.Disabled {
-			role = "disabled"
+			role = "menu.disabled"
 		} else if focused {
-			role = "selection"
+			role = "menu.selection"
 		}
-		prefix := "  "
-		if focused {
-			prefix = "> "
-		}
-		icon := i.Icon
-		if ascii {
-			icon = i.ASCIIIcon
-			if icon == "" && i.Icon != "" {
-				icon = "*"
-			}
-		}
-		if icon != "" {
-			prefix += icon + " "
-		}
-		label := prefix + menuLabel(i)
-		if i.ID == "@back" {
-			label = prefix + "< " + i.Label
-		}
-		if i.Secondary != "" {
-			label += "  " + i.Secondary
-		}
+		label := menuRowLabel(i, focused, ascii)
 		suffix := ""
 		if len(m.children[i.ID]) > 0 {
 			suffix = " ›"
@@ -100,7 +143,8 @@ func (m *Menu) Layout(width, height int, ascii bool) []ComponentLine {
 			}
 		}
 		shortcut := cleanTreeText(i.Shortcut)
-		reserve := min(width/3, gridTextWidth(shortcut))
+		available := width - gridTextWidth(label) - gridTextWidth(suffix) - 1
+		reserve := min(max(width/3, available), gridTextWidth(shortcut))
 		if reserve > 0 {
 			reserve++
 		}
@@ -114,11 +158,7 @@ func (m *Menu) Layout(width, height int, ascii bool) []ComponentLine {
 		}
 		line := ComponentLine{ID: i.ID, Role: role, Focused: focused, Spans: []ComponentSpan{{Start: 0, Width: width, Text: CellText(label, max(0, width-tw)), Role: role, Focused: focused}}}
 		if tw > 0 {
-			secondaryRole := role
-			if role == "surface" {
-				secondaryRole = "hint"
-			}
-			line.Spans = append(line.Spans, ComponentSpan{Start: width - tw, Width: tw, Text: tail, Role: secondaryRole, Focused: focused})
+			line.Spans = append(line.Spans, ComponentSpan{Start: width - tw, Width: tw, Text: tail, Role: role, Focused: focused})
 		}
 		out = append(out, line)
 	}
@@ -130,7 +170,13 @@ func (m *Menu) BarLayout(width int) MenuBarLayout {
 	if width < 3 {
 		return out
 	}
-	ids := m.children[""]
+	roots := m.children[""]
+	ids := make([]string, 0, len(roots))
+	for _, id := range roots {
+		if !m.items[m.index[id]].Separator {
+			ids = append(ids, id)
+		}
+	}
 	if len(ids) == 0 {
 		return out
 	}
@@ -140,49 +186,37 @@ func (m *Menu) BarLayout(width int) MenuBarLayout {
 			target = n
 		}
 	}
-	m.barFirst = max(0, min(m.barFirst, target))
-	size := func(n int) int { return min(24, gridTextWidth(menuLabel(m.items[m.index[ids[n]]]))+2) }
-	for m.barFirst < target {
-		used := 0
-		for n := m.barFirst; n <= target; n++ {
-			used += size(n)
-		}
-		if used <= width-2 {
-			break
-		}
-		m.barFirst++
+	size := func(n int) int {
+		item := m.items[m.index[ids[n]]]
+		return min(24, gridTextWidth(menuLabel(item))+2)
 	}
-	for m.barFirst > 0 {
-		used := 0
-		for n := m.barFirst - 1; n <= target; n++ {
-			used += size(n)
-		}
-		if used > width-2 {
+	first, used := target, size(target)
+	for first > 0 {
+		previous := size(first - 1)
+		if used+previous > width-2 {
 			break
 		}
-		m.barFirst--
+		used += previous
+		first--
 	}
 	x := 1
-	last := m.barFirst
-	for n := m.barFirst; n < len(ids) && x < width-1; n++ {
+	last := first
+	for n := first; n < len(ids) && x < width-1; n++ {
 		i := m.items[m.index[ids[n]]]
-		if i.Separator {
-			continue
-		}
 		w := min(size(n), width-1-x)
-		role := "header"
+		role := "menu.surface"
 		focused := i.ID == m.bar
 		if focused {
-			role = "selection"
+			role = "menu.selection"
 		}
 		if i.Disabled {
-			role = "disabled"
+			role = "menu.disabled"
 		}
 		out.Cells = append(out.Cells, MenuBarCell{i.ID, CellText(" "+menuLabel(i)+" ", w), role, x, w, focused})
 		x += w
 		last = n + 1
 	}
-	out.Previous = m.barFirst > 0
+	out.Previous = first > 0
 	out.Next = last < len(ids)
 	return out
 }
@@ -201,6 +235,20 @@ func (m *Menu) BarClick(x, width int) MenuEvent {
 		}
 	}
 	return MenuEvent{}
+}
+
+// PopupAnchor uses the open menu bar item's visible cell range. A context menu
+// and its submenus remain anchored to source, as does a menu with no visible bar item.
+func (m *Menu) PopupAnchor(bar, source CellRect) CellRect {
+	if !m.opened || m.context || len(m.path) == 0 || bar.Height <= 0 {
+		return source
+	}
+	for _, cell := range m.BarLayout(bar.Width).Cells {
+		if cell.ID == m.path[0] {
+			return CellRect{X: bar.X + cell.Start, Y: bar.Y, Width: cell.Width, Height: 1}
+		}
+	}
+	return source
 }
 
 // MenuPlacement clamps only the popup rectangle. Hosts choose anchors, panel

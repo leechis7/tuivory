@@ -340,7 +340,7 @@ TuiResult tui_style(const char *theme, const char *profile, const char *role,
     return TUI_INVALID;
   {
     const unsigned *v = tui_palette_data[(t * 4 + p) * role_count + r];
-    int disabled = !strcmp(role, "disabled");
+    int disabled = !strcmp(role, "disabled") || !strcmp(role, "menu.disabled");
     *out = (TuiStyle){v[0], v[1], (int)v[2] && !disabled, disabled && p == 0,
                       focused && !disabled, 0};
   }
@@ -399,16 +399,17 @@ TuiResult tui_text_on_surface(const char *theme, const char *profile,
       tui_style(theme, profile, role, 0, &text) != TUI_OK ||
       tui_style(theme, profile, surface, 0, &base) != TUI_OK)
     return TUI_INVALID;
+  int disabled = !strcmp(role, "disabled") || !strcmp(role, "menu.disabled");
   double current = style_contrast(text.foreground, base.background);
   text.background = base.background;
-  if (current < (!strcmp(role, "disabled") ? 2 : 4.5) &&
+  if (current < (disabled ? 2 : 4.5) &&
       style_contrast(base.foreground, base.background) > current)
     text.foreground = base.foreground;
-  if (!strcmp(role, "disabled")) {
+  if (disabled) {
     text.bold = 0;
     text.dim = text.dim || text.foreground == base.foreground;
   }
-  text.underline = !!focused && strcmp(role, "disabled") != 0;
+  text.underline = !!focused && !disabled;
   *out = text;
   return TUI_OK;
 }
@@ -596,24 +597,18 @@ TuiResult tui_canvas_fill(TuiCanvas *c, TuiRect r, const char *role) {
   free(spaces);
   return result;
 }
-TuiRect tui_canvas_panel(TuiCanvas *c, TuiRect r, const char *title,
-                         int focused, int ascii) {
+static TuiRect canvas_frame(TuiCanvas *c, TuiRect r, const char *title,
+                            int double_line, int ascii, const char *surface,
+                            TuiStyle style) {
   const char **b;
   const char *a[] = {"+", "+", "+", "+", "-", "|"},
              *d[] = {"╔", "╗", "╚", "╝", "═", "║"},
              *s[] = {"┌", "┐", "└", "┘", "─", "│"};
-  const char *role = focused ? "focus.border" : "hint";
   int x, y;
-  TuiStyle style;
-  if (!c)
-    return (TuiRect){r.x, r.y, 0, 0};
-  if (tui_text_on_surface(c->theme, c->profile, role, c->surface, 0, &style) !=
-      TUI_OK)
-    return (TuiRect){r.x, r.y, 0, 0};
-  tui_canvas_fill(c, r, "surface");
+  tui_canvas_fill(c, r, surface);
   if (r.width < 2 || r.height < 2)
     return (TuiRect){r.x, r.y, 0, 0};
-  b = ascii ? a : focused ? d : s;
+  b = ascii ? a : double_line ? d : s;
   tui_canvas_write_style(c, r.x, r.y, b[0], &style, 1);
   tui_canvas_write_style(c, r.x + r.width - 1, r.y, b[1], &style, 1);
   tui_canvas_write_style(c, r.x, r.y + r.height - 1, b[2], &style, 1);
@@ -629,6 +624,15 @@ TuiRect tui_canvas_panel(TuiCanvas *c, TuiRect r, const char *title,
   }
   tui_canvas_write_style(c, r.x + 2, r.y, title, &style, max(0, r.width - 4));
   return (TuiRect){r.x + 1, r.y + 1, r.width - 2, r.height - 2};
+}
+TuiRect tui_canvas_panel(TuiCanvas *c, TuiRect r, const char *title,
+                         int focused, int ascii) {
+  const char *role = focused ? "focus.border" : "hint";
+  TuiStyle style;
+  if (!c || tui_text_on_surface(c->theme, c->profile, role, c->surface, 0,
+                                &style) != TUI_OK)
+    return (TuiRect){r.x, r.y, 0, 0};
+  return canvas_frame(c, r, title, focused, ascii, "surface", style);
 }
 void tui_canvas_cursor(TuiCanvas *c, int x, int y, int w) {
   if (!c)
@@ -4580,15 +4584,32 @@ TuiMenuEvent tui_menu_click(TuiMenu *m, int x, int y, int height) {
     return menu_event(m, "", MENU_NONE, 0, TUI_OK);
   return tui_menu_click_id(m, m->rows[y].id);
 }
+static int menu_mnemonic_index(const TuiMenuItem *item) {
+  if (!*nn(item->mnemonic))
+    return -1;
+  int index = -1;
+  for (int n = 0; nn(item->label)[n]; n++) {
+    unsigned char glyph = (unsigned char)item->label[n];
+    if (glyph > 127)
+      return -1;
+    if (index < 0 && menu_lower(glyph) == menu_lower(item->mnemonic[0]))
+      index = n;
+  }
+  return index;
+}
+static const char *menu_row_icon(const TuiMenuItem *item, int ascii) {
+  return ascii ? (*nn(item->ascii_icon) ? item->ascii_icon : *nn(item->icon) ? "*" : "")
+               : nn(item->icon);
+}
 static char *menu_label(const TuiMenuItem *i) {
   Buffer b = {0};
   append(&b, nn(i->label));
-  if (*nn(i->mnemonic)) {
+  if (*nn(i->mnemonic) && menu_mnemonic_index(i) < 0) {
     char key[2] = {(char)(i->mnemonic[0] >= 'a' && i->mnemonic[0] <= 'z'
                               ? i->mnemonic[0] - ('a' - 'A')
                               : i->mnemonic[0]),
                    0};
-    append(&b, " (");
+    append(&b, "(");
     append(&b, key);
     append(&b, ")");
   }
@@ -4597,6 +4618,31 @@ static char *menu_label(const TuiMenuItem *i) {
     return NULL;
   }
   return b.s;
+}
+static char *menu_row_text(const TuiMenuItem *i, int current, int ascii) {
+  Buffer text = {0};
+  const char *icon = menu_row_icon(i, ascii);
+  char *label = menu_label(i);
+  if (!label)
+    return NULL;
+  append(&text, current ? "> " : "  ");
+  if (*icon) {
+    append(&text, icon);
+    append(&text, " ");
+  }
+  if (!strcmp(i->id, "@back"))
+    append(&text, "< ");
+  append(&text, label);
+  free(label);
+  if (*nn(i->secondary)) {
+    append(&text, "  ");
+    append(&text, i->secondary);
+  }
+  if (text.failed) {
+    free(text.s);
+    return NULL;
+  }
+  return text.s;
 }
 static TuiResult menu_row_ids(const TuiMenu *m, int **out, size_t *count) {
   int *ids = malloc((m->count + 2) * sizeof(*ids));
@@ -4627,17 +4673,24 @@ TuiResult tui_menu_content_size(const TuiMenu *m, int *width, int *height) {
     int id = ids[j];
     TuiMenuItem back = {.id = "@back", .label = m->back_label};
     const TuiMenuItem *i = id >= 0 ? &m->items[id] : &back;
-    char *label = menu_label(i);
-    if (!label) {
+    if (id == MENU_SEPARATOR || i->separator)
+      continue;
+    char *unicode = menu_row_text(i, 0, 0), *ascii = menu_row_text(i, 0, 1);
+    if (!unicode || !ascii) {
+      free(unicode);
+      free(ascii);
       free(ids);
       return TUI_NOMEM;
     }
-    w = max(w, tui_cells(label) + tui_cells(nn(i->secondary)) +
-                   tui_cells(nn(i->shortcut)) + tui_cells(nn(i->icon)) + 8);
-    free(label);
+    int body = max(tui_cells(unicode), tui_cells(ascii));
+    int shortcut = tui_cells(nn(i->shortcut));
+    int arrow = id >= 0 && menu_children(m, id) ? 2 : 0;
+    w = max(w, min(4096, body) + min(4096, shortcut) + (shortcut > 0) + arrow);
+    free(unicode);
+    free(ascii);
   }
   free(ids);
-  *width = min(w, 4096);
+  *width = min(n ? w : max(12, tui_cells(m->empty_label)), 4096);
   *height = max(1, (int)n);
   return TUI_OK;
 }
@@ -4677,7 +4730,7 @@ TuiResult tui_menu_layout(TuiMenu *m, int width, int height, int ascii,
     if (!text)
       return TUI_NOMEM;
     result =
-        menu_add_row(m, (TuiMenuRow){.id = "", .text = text, .role = "hint"});
+        menu_add_row(m, (TuiMenuRow){.id = "", .text = text, .role = "menu.surface"});
     if (result != TUI_OK)
       return result;
     *rows = m->rows;
@@ -4699,10 +4752,10 @@ TuiResult tui_menu_layout(TuiMenu *m, int width, int height, int ascii,
     const TuiMenuItem *i = id >= 0 ? &m->items[id] : &back;
     TuiMenuRow row = {0};
     Buffer text = {0}, tail = {0}, combined = {0};
-    char *label = NULL, *shortcut = NULL, *left = NULL, *right = NULL;
+    char *shortcut = NULL, *left = NULL, *right = NULL;
     int separator = id == MENU_SEPARATOR || (id >= 0 && i->separator),
         current = id == m->focus[p + 1], reserve, tw;
-    const char *role, *icon, *suffix;
+    const char *role, *suffix;
     if (separator) {
       for (int x = 0; x < width; x++)
         append(&text, ascii ? "-" : "─");
@@ -4712,39 +4765,23 @@ TuiResult tui_menu_layout(TuiMenu *m, int width, int height, int ascii,
         goto failed;
       }
       result = menu_add_row(
-          m, (TuiMenuRow){.id = "", .text = text.s, .role = "hint"});
+          m, (TuiMenuRow){.id = "", .text = text.s, .role = "menu.surface"});
       if (result != TUI_OK)
         goto failed;
       continue;
     }
-    role = i->disabled ? "disabled" : current ? "selection" : "surface";
-    icon = ascii ? (*nn(i->ascii_icon) ? i->ascii_icon
-                    : *nn(i->icon)     ? "*"
-                                       : "")
-                 : nn(i->icon);
-    append(&text, current ? "> " : "  ");
-    if (*icon) {
-      append(&text, icon);
-      append(&text, " ");
-    }
-    if (id == MENU_BACK) {
-      append(&text, "< ");
-      append(&text, i->label);
-    } else {
-      label = menu_label(i);
-      if (!label)
-        goto row_nomem;
-      append(&text, label);
-    }
-    if (*nn(i->secondary)) {
-      append(&text, "  ");
-      append(&text, i->secondary);
-    }
+    role = i->disabled ? "menu.disabled"
+           : current   ? "menu.selection"
+                       : "menu.surface";
+    text.s = menu_row_text(i, current, ascii);
+    if (!text.s)
+      goto row_nomem;
     suffix = id >= 0 && menu_children(m, id) ? (ascii ? " >" : " ›") : "";
     shortcut = clean_copy(nn(i->shortcut));
     if (!shortcut)
       goto row_nomem;
-    reserve = min(width / 3, tui_cells(shortcut));
+    int available = width - min(width, tui_cells(text.s)) - tui_cells(suffix) - 1;
+    reserve = min(max(available, width / 3), tui_cells(shortcut));
     if (reserve) {
       char *clipped = tui_clip(shortcut, reserve, 0);
       if (!clipped)
@@ -4776,13 +4813,11 @@ TuiResult tui_menu_layout(TuiMenu *m, int width, int height, int ascii,
     left = NULL;
     row.span_count = 1;
     if (tw) {
-      row.spans[1] = (TuiMenuSpan){width - tw, tw, right,
-                                   !strcmp(role, "surface") ? "hint" : role};
+      row.spans[1] = (TuiMenuSpan){width - tw, tw, right, role};
       right = NULL;
       row.span_count = 2;
     }
     result = menu_add_row(m, row);
-    free(label);
     free(shortcut);
     free(left);
     free(right);
@@ -4792,7 +4827,6 @@ TuiResult tui_menu_layout(TuiMenu *m, int width, int height, int ascii,
       goto failed;
     continue;
   row_nomem:
-    free(label);
     free(shortcut);
     free(left);
     free(right);
@@ -4811,6 +4845,22 @@ failed:
   menu_rows_clear(m);
   return result;
 }
+static TuiResult menu_draw_mnemonic(const TuiMenuItem *item, TuiCanvas *canvas,
+                                    int x, int y, const char *role,
+                                    const char *text, int prefix) {
+  int index = item->disabled ? -1 : menu_mnemonic_index(item);
+  if (index < 0 || tui_cells(text) <= prefix + index)
+    return TUI_OK;
+  int offset = prefix + index;
+  char glyph[2] = {item->label[index], '\0'};
+  char *visible = tui_clip(text, offset + 1, 0);
+  if (!visible)
+    return TUI_NOMEM;
+  size_t len = strlen(visible);
+  int matches = len && visible[len - 1] == glyph[0];
+  free(visible);
+  return matches ? tui_canvas_write(canvas, x + offset, y, glyph, role, 1, 1) : TUI_OK;
+}
 TuiResult tui_menu_draw(TuiMenu *m, TuiCanvas *c, TuiRect r, int ascii) {
   const TuiMenuRow *rows;
   size_t count;
@@ -4822,7 +4872,7 @@ TuiResult tui_menu_draw(TuiMenu *m, TuiCanvas *c, TuiRect r, int ascii) {
   result = tui_menu_layout(m, r.width, r.height, ascii, &rows, &count);
   if (result != TUI_OK)
     return result;
-  tui_canvas_fill(c, r, "surface");
+  tui_canvas_fill(c, r, "menu.surface");
   for (size_t y = 0; y < count; y++) {
     const TuiMenuRow *row = &rows[y];
     tui_canvas_fill(c, (TuiRect){r.x, r.y + (int)y, r.width, 1}, row->role);
@@ -4839,18 +4889,46 @@ TuiResult tui_menu_draw(TuiMenu *m, TuiCanvas *c, TuiRect r, int ascii) {
       if (result != TUI_OK)
         return result;
     }
+    int id = menu_index(m, row->id);
+    if (id >= 0 && row->span_count) {
+      const TuiMenuItem *item = &m->items[id];
+      const char *icon = menu_row_icon(item, ascii);
+      result = menu_draw_mnemonic(item, c, r.x, r.y + (int)y, row->role,
+                                  row->spans[0].text, 2 + (*icon ? tui_cells(icon) + 1 : 0));
+      if (result != TUI_OK)
+        return result;
+    }
   }
   return TUI_OK;
 }
 TuiResult tui_menu_draw_popup(TuiMenu *m, TuiCanvas *c, TuiRect r,
                               const char *title, int padding, int ascii,
                               TuiRect *content) {
-  if (!m || !c || !content || !title)
+  return tui_menu_draw_popup_with_border(m, c, r, title, padding, ascii,
+                                         TUI_MENU_BORDER_SINGLE, content);
+}
+TuiResult tui_menu_draw_popup_with_border(TuiMenu *m, TuiCanvas *c, TuiRect r,
+                                          const char *title, int padding,
+                                          int ascii, TuiMenuBorder border,
+                                          TuiRect *content) {
+  if (!m || !c || !content || !title ||
+      (border != TUI_MENU_BORDER_SINGLE && border != TUI_MENU_BORDER_DOUBLE))
     return TUI_INVALID;
   *content = (TuiRect){r.x, r.y, 0, 0};
   if (!m->opened)
     return TUI_OK;
-  TuiRect inner = tui_canvas_panel(c, r, title, 0, ascii);
+  TuiStyle style;
+  TuiResult result = tui_style(c->theme, c->profile, "menu.surface", 0, &style);
+  if (result != TUI_OK)
+    return result;
+  if (tui_cells(title) < 0)
+    return TUI_INVALID;
+  char *caption = tui_clip(title, r.width > 4 ? r.width - 4 : 0, 0);
+  if (!caption)
+    return TUI_NOMEM;
+  TuiRect inner = canvas_frame(c, r, caption, border == TUI_MENU_BORDER_DOUBLE,
+                               ascii, "menu.surface", style);
+  free(caption);
   if (padding < 0)
     padding = 0;
   if (padding > 4096)
@@ -4915,9 +4993,9 @@ TuiResult tui_menu_bar_layout(TuiMenu *m, int width, TuiMenuBarLayout *out) {
   for (int j = m->bar_first; j < (int)n && x < width - 1; j++) {
     const TuiMenuItem *i = &m->items[ids[j]];
     int w = min(sizes[j], width - 1 - x), current = ids[j] == m->bar;
-    const char *role = i->disabled ? "disabled"
-                       : current   ? "selection"
-                                   : "header";
+    const char *role = i->disabled ? "menu.disabled"
+                       : current   ? "menu.selection"
+                                   : "menu.surface";
     Buffer text = {0};
     char *label = menu_label(i), *clipped;
     TuiMenuBarCell *next;
@@ -4959,6 +5037,21 @@ nomem:
   menu_bar_clear(m);
   return TUI_NOMEM;
 }
+TuiRect tui_menu_popup_anchor(TuiMenu *m, TuiRect bar, TuiRect source) {
+  TuiMenuBarLayout layout;
+  if (!m || !m->opened || m->context || !m->depth || bar.height <= 0 ||
+      tui_menu_bar_layout(m, bar.width, &layout) != TUI_OK)
+    return source;
+  const char *root = menu_id(m, m->path[0]);
+  for (size_t i = 0; i < layout.count; i++) {
+    const TuiMenuBarCell *cell = &layout.cells[i];
+    if (!strcmp(cell->id, root)) {
+      int x = bar.x > INT_MAX - cell->start ? INT_MAX : bar.x + cell->start;
+      return (TuiRect){x, bar.y, cell->width, 1};
+    }
+  }
+  return source;
+}
 TuiMenuEvent tui_menu_bar_click(TuiMenu *m, int x, int width) {
   TuiMenuBarLayout l;
   TuiResult result;
@@ -4991,7 +5084,7 @@ TuiResult tui_menu_draw_bar(TuiMenu *m, TuiCanvas *c, TuiRect r) {
   result = tui_menu_bar_layout(m, r.width, &l);
   if (result != TUI_OK)
     return result;
-  tui_canvas_fill(c, (TuiRect){r.x, r.y, r.width, 1}, "surface");
+  tui_canvas_fill(c, (TuiRect){r.x, r.y, r.width, 1}, "menu.surface");
   for (size_t i = 0; i < l.count; i++) {
     const TuiMenuBarCell *cell = &l.cells[i];
     tui_canvas_fill(c, (TuiRect){r.x + cell->start, r.y, cell->width, 1},
@@ -5000,11 +5093,18 @@ TuiResult tui_menu_draw_bar(TuiMenu *m, TuiCanvas *c, TuiRect r) {
                               0, cell->width);
     if (result != TUI_OK)
       return result;
+    int id = menu_index(m, cell->id);
+    if (id >= 0) {
+      result = menu_draw_mnemonic(&m->items[id], c, r.x + cell->start, r.y,
+                                  cell->role, cell->text, 1);
+      if (result != TUI_OK)
+        return result;
+    }
   }
   if (l.previous)
-    tui_canvas_write(c, r.x, r.y, "<", "hint", 0, 1);
+    tui_canvas_write(c, r.x, r.y, "<", "menu.surface", 0, 1);
   if (l.next)
-    tui_canvas_write(c, r.x + r.width - 1, r.y, ">", "hint", 0, 1);
+    tui_canvas_write(c, r.x + r.width - 1, r.y, ">", "menu.surface", 0, 1);
   return TUI_OK;
 }
 TuiRect tui_menu_placement(TuiRect anchor, TuiRect viewport, int width,

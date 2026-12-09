@@ -24,10 +24,29 @@ class PaletteChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             color_rgb('256', 'dark-256')
 
+    def test_menu_surfaces_across_profiles(self):
+        source = Path(__file__).resolve().parents[1] / 'design/themes/lazyora-candidate.csv'
+        profiles = {}
+        with source.open(encoding='utf-8-sig', newline='') as stream:
+            for row in csv.DictReader(stream):
+                profiles.setdefault(row['profile'], {})[row['role']] = row
+        for profile, roles in profiles.items():
+            with self.subTest(profile=profile):
+                normal, selected, disabled = (roles['menu.' + name] for name in ('surface', 'selection', 'disabled'))
+                self.assertNotEqual(normal['reference_bg'], roles['surface']['reference_bg'])
+                self.assertNotEqual(normal['reference_bg'], selected['reference_bg'])
+                self.assertEqual(normal['reference_bg'], disabled['reference_bg'])
+                for row, target in ((normal, 4.5), (selected, 4.5), (disabled, 2.0)):
+                    self.assertGreaterEqual(contrast(row['reference_fg'], row['reference_bg']), target)
+                    if profile.startswith('blackwhite-'):
+                        for rgb in (row['reference_fg'], row['reference_bg']):
+                            self.assertEqual(rgb[1:3], rgb[3:5])
+                            self.assertEqual(rgb[3:5], rgb[5:7])
+
     def test_candidate_and_bold_failure(self):
         source = Path(__file__).resolve().parents[1] / 'design/themes/lazyora-candidate.csv'
         count, errors = inspect(source)
-        self.assertEqual(count, 228)
+        self.assertEqual(count, 12 * 22)
         self.assertEqual(errors, [])
         with source.open(encoding='utf-8-sig', newline='') as stream:
             rows = list(csv.DictReader(stream))

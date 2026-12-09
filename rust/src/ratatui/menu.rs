@@ -1,9 +1,13 @@
 use super::{RowsWidget, Styles};
 use crate::{
     forms::{ComponentLine, ComponentSpan},
-    menu::Menu,
+    menu::{Menu, MenuPopupBorder},
 };
-use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};
+use ratatui::{
+    buffer::Buffer,
+    layout::Rect,
+    widgets::{Block, BorderType, Padding, Widget},
+};
 /// Render a single menu level inside a host-owned panel; terminal/focus is host-owned.
 pub struct MenuWidget<'a> {
     pub model: &'a mut Menu,
@@ -37,15 +41,19 @@ impl<'a> MenuWidget<'a> {
 }
 impl Widget for MenuWidget<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let rows = self
+        let mut rows = self
             .model
             .layout(area.width.into(), area.height.into(), self.ascii);
+        for row in &mut rows {
+            let mnemonic = self.model.row_mnemonic_span(row, self.ascii);
+            row.spans.extend(mnemonic);
+        }
         RowsWidget {
             rows: &rows,
             styles: self.styles,
             focused: false,
         }
-        .render(area, buf);
+        .render_menu(area, buf);
     }
 }
 pub struct MenuBarWidget<'a> {
@@ -78,27 +86,30 @@ impl Widget for MenuBarWidget<'_> {
         }
         let l = self.model.bar_layout(area.width.into());
         let mut line = ComponentLine {
-            role: "header".into(),
+            role: "menu.surface".into(),
             ..Default::default()
         };
         if l.previous {
             line.text = "<".into()
         }
         for c in l.cells {
-            line.spans.push(ComponentSpan {
+            let span = ComponentSpan {
                 start: c.start,
                 width: c.width,
                 text: c.text,
                 role: c.role,
                 focused: c.focused,
-            });
+            };
+            let mnemonic = self.model.mnemonic_span(&c.id, &span, 1);
+            line.spans.push(span);
+            line.spans.extend(mnemonic);
         }
         if l.next && area.width > 0 {
             line.spans.push(ComponentSpan {
                 start: usize::from(area.width - 1),
                 width: 1,
                 text: ">".into(),
-                role: "hint".into(),
+                role: "menu.surface".into(),
                 focused: false,
             });
         }
@@ -107,7 +118,7 @@ impl Widget for MenuBarWidget<'_> {
             styles: self.styles,
             focused: false,
         }
-        .render(Rect { height: 1, ..area }, buf);
+        .render_menu(Rect { height: 1, ..area }, buf);
     }
 }
 /// A reusable menu popup surface/border, clipped to the host-assigned area.
@@ -168,12 +179,19 @@ impl Widget for MenuPopupWidget<'_> {
             styles: self.styles,
             focused: false,
         }
-        .render(area, buf);
-        let title = crate::components::clean(self.title);
-        let block = self
-            .styles
-            .panel(&title, false, self.padding, self.ascii)
-            .expect("menu panel roles");
+        .render_menu(area, buf);
+        let title =
+            crate::components::cell_text(self.title, usize::from(area.width.saturating_sub(2)));
+        let style = self.styles.role("menu.surface").expect("menu surface role");
+        let mut block = Block::bordered()
+            .style(style)
+            .padding(Padding::uniform(self.padding))
+            .title(title);
+        if self.ascii {
+            block = block.border_set(super::ASCII_BORDER);
+        } else if self.model.popup_border == MenuPopupBorder::Double {
+            block = block.border_type(BorderType::Double);
+        }
         let inner = block.inner(area);
         block.render(area, buf);
         MenuWidget::new(self.model, self.styles)

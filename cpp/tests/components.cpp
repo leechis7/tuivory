@@ -1,5 +1,88 @@
 #include "tuivory.hpp"
 #include <cassert>
+static void menu_presentation(const std::string &theme, const std::string &colors,
+                              bool en, bool ascii) {
+  using namespace tuivory;
+  MenuItem file, edit, open, off;
+  file.id = "file";
+  file.label = en ? "File" : "파일";
+  file.mnemonic = "f";
+  edit.id = "edit";
+  edit.label = en ? "Edit" : "편집";
+  edit.mnemonic = "e";
+  open = file;
+  open.id = "open";
+  open.parent = "file";
+  open.shortcut = "Ctrl+O";
+  off.id = "off";
+  off.parent = "file";
+  off.label = "X";
+  off.disabled = true;
+  MenuItem copy;
+  copy.id = "copy";
+  copy.parent = "edit";
+  copy.label = "Copy";
+  Menu menu({file, edit, open, off, copy});
+  Canvas c(40, 9, Palette(theme, colors), "editor");
+  const auto base = c.palette.style("menu.surface"), selected = c.palette.style("menu.selection"),
+             disabled = c.palette.style("menu.disabled");
+  assert(base.background != selected.background && base.foreground != base.background);
+  assert(disabled.background == base.background && disabled.foreground != base.background);
+  assert(disabled.foreground != base.foreground || disabled.dim);
+  auto check_cell = [&](int x, int y, const std::string &glyph, const std::string &role) {
+    const auto &cell = c.data[y][x];
+    assert(cell.text == glyph && cell.style.sgr() == c.palette.style(role).sgr());
+  };
+  menu.draw_bar(c, {0, 0, 40, 1});
+  const auto joined = en ? file.label : file.label + "(F)";
+  assert(c.data[0][2].style.underline == en && !c.data[0][3].style.underline);
+  assert(c.lines()[0].find(joined) != std::string::npos);
+  const int boundary = 1 + cells(joined) + 2;
+  assert(menu.bar_click(boundary - 1, 40).id == "file");
+  assert(menu.bar_click(boundary, 40).id == "edit");
+  assert(menu.bar_layout(7).previous);
+  const auto bar = menu.bar_layout(40);
+  assert(!bar.previous && bar.cells.size() == 2 && bar.cells[1].start == boundary);
+  const Rect source{36, 5, 1, 1}, bar_area{2, 0, 40, 1};
+  assert(menu.popup_anchor(bar_area, source).x == source.x);
+  menu.open("edit", "editor");
+  auto anchor = menu.popup_anchor(bar_area, source);
+  assert(anchor.x == bar_area.x + boundary && anchor.y == bar_area.y && anchor.height == 1);
+  menu.open("", "preview");
+  assert(menu.click_id("file").kind == "open");
+  anchor = menu.popup_anchor(bar_area, source);
+  assert(anchor.x == source.x && anchor.y == source.y && anchor.width == source.width);
+  menu.open("file", "editor");
+  assert(menu.content_size() == std::make_pair(cells(joined) + 2 + 1 + 6, 2));
+  auto rows = menu.layout(menu.content_size().first, 2, ascii);
+  assert(rows.size() == 2 && rows[0].text.find(joined) != std::string::npos &&
+         rows[0].text.find("Ctrl+O") != std::string::npos);
+  const Rect popup{2, 1, 26, 7};
+  menu.draw_popup(c, popup, "", 1, ascii);
+  check_cell(2, 1, ascii ? "+" : "┌", "menu.surface");
+  c.write(1, 2, "한", "editor");
+  c.write(27, 2, "한", "editor");
+  auto content = menu.draw_popup(c, popup, "한글한글한글한글한글한글한글", 1, ascii,
+                                 MenuBorder::Double);
+  check_cell(2, 1, ascii ? "+" : "╔", "menu.surface");
+  check_cell(27, 1, ascii ? "+" : "╗", "menu.surface");
+  check_cell(2, 7, ascii ? "+" : "╚", "menu.surface");
+  check_cell(27, 7, ascii ? "+" : "╝", "menu.surface");
+  check_cell(2, 2, ascii ? "|" : "║", "menu.surface");
+  check_cell(3, 2, " ", "menu.surface");
+  check_cell(4, 3, ">", "menu.selection");
+  assert(c.data[3][6].style.underline == en && !c.data[3][7].style.underline);
+  check_cell(15, 3, " ", "menu.selection");
+  check_cell(25, 3, "O", "menu.selection");
+  check_cell(25, 4, " ", "menu.disabled");
+  check_cell(25, 5, " ", "menu.surface");
+  check_cell(39, 0, " ", "menu.surface");
+  assert(c.data[2][1].text == " " && c.data[2][28].owner == -1);
+  assert(menu.click(0, 1, content.height).kind.empty() && menu.opened());
+  auto event = menu.click(content.width - 1, 0, content.height);
+  assert(event.kind == "activate" && event.return_id == "editor" && !menu.opened());
+}
+
 int main() {
   using namespace tuivory;
   Tree tree({{"r", "Root"},
@@ -25,6 +108,9 @@ int main() {
   }
   for (const auto &theme : {"dark", "light", "blackwhite"})
     for (const auto &colors : {"8", "16", "256", "truecolor"}) {
+      for (bool en : {false, true})
+        for (bool ascii : {false, true})
+          menu_presentation(theme, colors, en, ascii);
       Canvas c(20, 5, Palette(theme, colors));
       c.write(0, 0, "한글💻abc");
       auto style = c.data[0][0].style;

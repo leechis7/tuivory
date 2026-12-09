@@ -55,7 +55,8 @@ class MenuDemo:
         mode=['auto','solid','off','dim'][self.shadow_index]if self.shadow_demo else'off'
         footer=('Shadow: '+mode+' | s cycle | d Dim'if self.en else'그림자: '+['자동','검정','끄기','Dim'][self.shadow_index]+' | s 변경 | d Dim')if self.shadow_demo else('F10 menu | Shift+F10 / right click'if self.en else'F10 메뉴 | Shift+F10 / 오른쪽 클릭')
         c.write(area.x,area.y+max(0,area.height-1),footer,'hint',width=area.width)
-        anchor = self.anchor or Rect(area.x + (area.width // 2 if self.context else 1), area.y + (5 if self.context else 0), 1, 1)
+        source = self.anchor or Rect(area.x + area.width // 2, area.y + 5, 1, 1)
+        anchor = self.menu.popup_anchor(self.bar, source)
         if self.context or self.anchor:
             c.write(anchor.x, anchor.y, '+', 'warning', width=1)
         if self.menu.opened:
@@ -65,7 +66,10 @@ class MenuDemo:
             local=Rect()
             def paint(child):
                 nonlocal local
-                local=self.menu.draw_popup(child,Rect(0,0,child.width,child.height),self.menu.title()or('Context menu'if self.en else'문맥 메뉴'),ascii=ascii)
+                local = self.menu.draw_popup(
+                    child, Rect(0, 0, child.width, child.height),
+                    self.menu.title() or ('Context menu' if self.en else '문맥 메뉴'),
+                    ascii=ascii, border='double' if self.context and not self.shadow_demo else 'single')
             layout=Shadow(options).draw(c,placement.bounds,paint,ascii=ascii)
             self.popup=layout.card;self.shadow_layout=layout
             self.content=Rect(layout.card.x+local.x,layout.card.y+local.y,local.width,local.height)

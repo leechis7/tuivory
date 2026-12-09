@@ -363,22 +363,27 @@ func (v *PanelView) AtTabBoundary(previous bool) bool     { return tabBoundary(v
 func (v *PanelView) Draw(screen tcell.Screen) {
 	screen = WideSafeScreen(screen)
 	x, y, w, h := v.GetRect()
-	fillComponent(screen, x, y, w, h, v.palette["surface"].Style())
-	focused := v.HasFocus()
-	// A menu uses its current item and open state instead of panel focus decoration.
-	if _, menu := v.Child.(*MenuView); menu {
-		focused = false
-	}
+	surface := v.palette["surface"].Style()
 	border := v.palette["hint"].Style()
-	if focused {
+	focused := v.HasFocus()
+	double := focused
+	ascii := v.ASCII
+	if menu, ok := v.Child.(*MenuView); ok {
+		surface = menu.palette["menu.surface"].Style()
+		border = surface
+		focused = false
+		double = menu.PopupBorder == MenuBorderDouble
+		ascii = ascii || menu.ASCII
+	} else if focused {
 		border = v.palette["focus.border"].Style().Bold(true)
 	}
+	fillComponent(screen, x, y, w, h, surface)
 	if v.GetBorder() && w > 0 && h > 0 {
 		tl, tr, bl, br, hz, vt := '┌', '┐', '└', '┘', '─', '│'
-		if focused {
+		if double {
 			tl, tr, bl, br, hz, vt = '╔', '╗', '╚', '╝', '═', '║'
 		}
-		if v.ASCII {
+		if ascii {
 			tl, tr, bl, br, hz, vt = '+', '+', '+', '+', '-', '|'
 		}
 		for col := 0; col < w; col++ {
