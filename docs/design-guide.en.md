@@ -12,13 +12,15 @@ Dark, light and monochrome are theme choices. The 8-color, 16-color, 256-color a
 
 ## State and focus
 
-Selection identifies the item the user chose. Focus identifies the destination of the next input. Selection and edit cues survive a focus change. Menus show the selected item and open path. Mnemonics appear as `파일(F)` in Korean and <u>F</u>ile in English. Use `menu.surface` for the bar, popup frame and empty space. Popups default to a single border and accept a double border independently of focus (0.12.8 · TVR-38). Bordered navigation and editing regions show focus with a double border, or a title marker in ASCII. [Focus](focus.en.md) · [Menus](menus.en.md)
+Selection identifies the item the user chose. Focus identifies the destination of the next input. Selection and edit cues survive a focus change. Menus show the selected item and open path. Mnemonics appear as `파일(F)` in Korean and <u>F</u>ile in English. Use `menu.surface` for the bar, popup frame and empty space. Menu popups default to double and accept a single border independently of focus (TVR-39 · 0.12.9). Bordered navigation and editing regions show focus with a double border, or a title marker in ASCII. [Focus](focus.en.md) · [Menus](menus.en.md)
 
 Disabled items skip focus, activation and clicks. On the default surface, 8-color profiles use the `Dim` intensity attribute and 16-color or richer profiles use a gray foreground. On other surfaces, apply `Dim` when the final foreground matches ordinary text after contrast correction. Checkboxes, radio buttons and checkable menu items keep their selection markers. [Disabled states](disabled-states.en.md)
 
 ## Cell width and layout
 
 Clip Korean text, emoji and combining sequences at grapheme boundaries. Use the same display cells for drawing and pointer hit testing. Repair both horizontal edges when an overlay intersects a wide character. Automatic density reduces spacing below 80 columns. In a narrow dialog, wrap buttons and center each row independently. If height also runs out, keep the focused button visible. [Layout and density](layout.en.md) · [Wide characters and overlays](overlay-drawing.en.md) · [Dialogs](modals.en.md)
+
+Reduce menu-bar gaps before moving whole labels behind the overflow control. Use the same display cells for hit testing. [Menus](menus.en.md)
 
 ## Keyboard and mouse
 

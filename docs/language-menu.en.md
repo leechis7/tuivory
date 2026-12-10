@@ -32,23 +32,27 @@ Menus show **selection and open state**, with underlining reserved for inline mn
 
 The popup painter returns the content rectangle used for hit testing. Padding defaults to one cell and shrinks in tiny allocations. C and Java take an explicit padding argument. Menu roles, localized mnemonics and the optional double border are available in 0.12.8 in all five SDKs. Packages through 0.12.7 use the original colors, spaced mnemonics and single border.
 
-SDK | Opt in to a double popup border
+SDK | Opt in to a single popup border
 --- | ---
-Python | `menu.draw_popup(canvas, area, title, border="double")`
-TypeScript / JavaScript | `menu.drawPopup(canvas, area, title, 1, false, "double")`
-C | `tui_menu_draw_popup_with_border(menu, canvas, area, title, 1, false, TUI_MENU_BORDER_DOUBLE, &content)`
-C++ | `menu.draw_popup(canvas, area, title, 1, false, MenuBorder::Double)`
-Java | `menu.drawPopup(canvas, area, title, 1, false, MenuBorder.DOUBLE)`
+Python | `menu.draw_popup(canvas, area, title, border="single")`
+TypeScript / JavaScript | `menu.drawPopup(canvas, area, title, 1, false, "single")`
+C | `tui_menu_draw_popup_with_border(menu, canvas, area, title, 1, false, TUI_MENU_BORDER_SINGLE, &content)`
+C++ | `menu.draw_popup(canvas, area, title, 1, false, MenuBorder::Single)`
+Java | `menu.drawPopup(canvas, area, title, 1, false, MenuBorder.SINGLE)`
 
-The existing calls default to single. The glyph setting affects the frame only. Both weights use ASCII borders in ASCII mode. The menu fills blank cells and separates normal, selected and disabled items with shared roles. Anchor a bar popup to the current item’s cell range and a context popup to its invocation point. [Menu behavior](menus.en.md) · [Optional shadows](language-popups.en.md)
+Version 0.12.9 defaults to double. Pass an explicit single border to retain the 0.12.8 appearance. The glyph setting affects the frame only. Both weights use ASCII borders in ASCII mode. The menu fills blank cells and separates normal, selected and disabled items with shared roles. Anchor a bar popup to the current item’s cell range and a context popup to its invocation point. [Menu behavior](menus.en.md) · [Optional shadows](language-popups.en.md)
 
 Placement prefers below the anchor, flips above when needed and clamps to the viewport. After resizing, use the latest returned content rectangle for hits. Long labels use `~` ellipsis; shortcuts and submenu indicators align right. The menu bar provides overflow arrows and keeps its candidate visible.
+
+On narrow terminals, the menu bar first reduces inter-item space to one column. If the full labels still do not fit, the remaining items move into the `>` menu as a group. A click on `>` or the bar action `overflow` returns `open_request` with ID `@overflow`. Pass that ID to the existing `open` call with the actual caller ID. The SDK lists the hidden items in source order. The host still assigns popup geometry using the bar anchor and draws the popup. Widening the terminal restores normal spacing and order. An already open overflow popup retains the items it was opened with until dismissal or a source update. The examples bind `>` to the same bar action. This behavior is available from 0.12.9.
+
+Read `overflow_opened` (Python), `overflowOpened` (TS/JS), `tui_menu_overflow_opened` (C), `overflow_opened()` (C++), or `overflowOpened()` (Java) to label the open overflow popup.
 
 ## Examples and validation
 
 Use `--demo menu` or `--demo context-menu` in each integrated example. Shared options are `--lang ko|en --theme dark|light|blackwhite --colors 8|16|256|truecolor --ascii`. Python/JS/C/C++ hosts connect F10 toggle, Shift+F10, a context popup at the right-click position, arrows, Enter and Escape. Java uses ordinary JVM line commands: `down`, `activate`, `cancel`, `f10`, `context 52 14`, `insert Z`, `quit`, followed by Enter. Java line input is not claimed as raw mouse support.
 
-The menu example uses the default single border. The context-menu example selects the double border. The `+` marks the popup anchor. While open, the host blocks background editor input/clicks; closing restores its real cursor. Wide-character background text is database-free fixture data that exercises both popup edges.
+The menu and context-menu examples use the default double border. The `+` marks the popup anchor. While open, the host blocks background editor input/clicks; closing restores its real cursor. Wide-character background text is database-free fixture data that exercises both popup edges.
 
 Validation covers [shared cases](../design/menu-cases.json), atomic invalid updates, narrow rows/bars/placement, 12 palettes, C/C++ memory checks, isolated static SDK/JAR/wheel/npm consumers and actual PTY output. [Evidence](evidence/language-menu-results.json) distinguishes local checks, CI, dev merges and product publication.
 

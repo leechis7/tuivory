@@ -40,7 +40,13 @@ public final class ComponentsTest {
     int boundary = 1 + cells(joined) + 2;
     check(m.barClick(boundary - 1, 40).id().equals("file"));
     check(m.barClick(boundary, 40).id().equals("edit"));
-    check(m.barLayout(7).previous());
+    check(m.barLayout(7).next());
+    check(m.barClick(6,7).id().equals("@overflow"));
+    check(m.handleBar("overflow","").id().equals("@overflow"));
+    check(m.open("@overflow","editor").kind().equals("open") && m.overflowOpened());
+    check(m.clickId("edit").kind().equals("open"));
+    check(m.clickId("copy").returnId().equals("editor"));
+    check(m.barClick(0,1).id().equals("@overflow"));
     var bar = m.barLayout(40);
     check(!bar.previous() && bar.cells().size() == 2 && bar.cells().get(1).start() == boundary);
     var source = new Rect(36, 5, 1, 1);
@@ -60,6 +66,8 @@ public final class ComponentsTest {
         && rows.get(0).text().contains("Ctrl+O"));
     var popup = new Rect(2, 1, 26, 7);
     m.drawPopup(c, popup, "", 1, ascii);
+    menuCell(c, 2, 1, ascii ? "+" : "╔", "menu.surface");
+    m.drawPopup(c, popup, "", 1, ascii, MenuBorder.SINGLE);
     menuCell(c, 2, 1, ascii ? "+" : "┌", "menu.surface");
     c.write(1, 2, "한", "editor");
     c.write(27, 2, "한", "editor");

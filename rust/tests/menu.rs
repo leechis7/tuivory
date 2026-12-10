@@ -247,7 +247,7 @@ fn twelve_palettes_and_overlay_output() {
                 );
                 assert_eq!(
                     terminal.backend().buffer()[(3, 1)].symbol(),
-                    if ascii { "+" } else { "┌" }
+                    if ascii { "+" } else { "╔" }
                 );
                 let title = (3..35)
                     .map(|x| terminal.backend().buffer()[(x, 1)].symbol())
@@ -360,7 +360,14 @@ fn mnemonic_width_matches_bar_hits_popup_anchors_and_nested_context() {
             m.open("file", "editor");
             let bar_cells = m.bar_layout(width).cells;
             let first = &bar_cells[0];
-            assert_eq!(first.width, (cells(&root) + 2).min(width - 2));
+            assert_eq!(
+                first.width,
+                if width == 80 {
+                    cells(&root) + 2
+                } else {
+                    cells(&root)
+                }
+            );
             if width == 80 {
                 assert_eq!(first.text, format!(" {root} "));
                 let next = &bar_cells[1];
@@ -622,4 +629,48 @@ fn legacy_palette_supplies_menu_role_defaults() {
         disabled.background,
         palette.style("menu.surface").unwrap().background
     );
+}
+
+#[test]
+fn compact_bar_and_overflow_offer_whole_labels() {
+    let mut menu = Menu::new(vec![
+        MenuItem {
+            id: "file".into(),
+            label: "File".into(),
+            mnemonic: "f".into(),
+            ..Default::default()
+        },
+        MenuItem {
+            id: "edit".into(),
+            label: "편집".into(),
+            mnemonic: "e".into(),
+            ..Default::default()
+        },
+        MenuItem {
+            id: "off".into(),
+            label: "Unavailable".into(),
+            disabled: true,
+            ..Default::default()
+        },
+    ])
+    .unwrap();
+    let full = menu.bar_layout(40);
+    let compact = menu.bar_layout(24);
+    assert_eq!(compact.cells.len(), full.cells.len());
+    assert_eq!(compact.cells[1].text, "편집(E)");
+    assert_eq!(compact.cells[1].start, compact.cells[0].width + 1);
+    assert!(menu.bar_click(compact.cells[0].width, 24).is_none());
+    let narrow = menu.bar_layout(9);
+    assert_eq!(narrow.cells.len(), 1);
+    assert!(narrow.next);
+    assert_eq!(menu.bar_click(8, 9).unwrap().id, "@overflow");
+    assert_eq!(menu.handle_bar("overflow", "").unwrap().id, "@overflow");
+    menu.open("@overflow", "editor");
+    assert!(menu.overflow_opened());
+    assert!(!menu.focus("file") && !menu.focus("off"));
+    assert_eq!(menu.focused_id(), "edit");
+    assert_eq!(menu.handle("activate", "", 5).unwrap().return_id, "editor");
+    assert!(menu.bar_layout(1).next);
+    assert_eq!(menu.bar_click(0, 1).unwrap().id, "@overflow");
+    assert!(!menu.bar_layout(40).next);
 }

@@ -2,6 +2,7 @@ package tuivory
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -26,6 +27,7 @@ type Menu struct {
 	index                 map[string]int
 	children              map[string][]string
 	opened, context       bool
+	barOverflow, overflow []string
 	path                  []string
 	focus                 map[string]string
 	top                   map[string]int
@@ -102,6 +104,7 @@ func (m *Menu) SetItems(items []MenuItem) (MenuEvent, error) {
 	m.items = append([]MenuItem(nil), items...)
 	m.index = index
 	m.children = children
+	m.barOverflow = nil
 	for parent := range m.focus {
 		if _, ok := index[parent]; parent != "" && !ok {
 			delete(m.focus, parent)
@@ -110,6 +113,9 @@ func (m *Menu) SetItems(items []MenuItem) (MenuEvent, error) {
 	}
 	if !m.usable(m.bar, "") {
 		m.bar = m.first("")
+	}
+	if m.overflow != nil {
+		return m.Close(), nil
 	}
 	for n, id := range m.path {
 		parent := ""
@@ -124,6 +130,15 @@ func (m *Menu) SetItems(items []MenuItem) (MenuEvent, error) {
 		m.reconcile()
 	}
 	return MenuEvent{}, nil
+}
+func (m *Menu) popupChildren(parent string) []string {
+	if parent == "" && m.overflow != nil {
+		return m.overflow
+	}
+	return m.children[parent]
+}
+func (m *Menu) popupUsable(id, parent string) bool {
+	return m.usable(id, parent) && (parent != "" || m.overflow == nil || slices.Contains(m.overflow, id))
 }
 func (m *Menu) usable(id, parent string) bool {
 	n, ok := m.index[id]
@@ -149,13 +164,23 @@ func (m *Menu) reconcile() {
 	if m.focus[p] == "@back" && m.backAllowed() {
 		return
 	}
-	if !m.usable(m.focus[p], p) {
-		m.focus[p] = m.first(p)
+	if !m.popupUsable(m.focus[p], p) {
+		m.focus[p] = ""
+		for _, id := range m.popupChildren(p) {
+			if m.usable(id, p) {
+				m.focus[p] = id
+				break
+			}
+		}
 		if m.focus[p] == "" && m.backAllowed() {
 			m.focus[p] = "@back"
 		}
 	}
 }
+
+// OverflowOpened reports whether the bar’s overflow menu or one of its submenus is open.
+func (m *Menu) OverflowOpened() bool { return len(m.overflow) > 0 }
+
 func (m *Menu) Opened() bool         { return m.opened }
 func (m *Menu) Path() []string       { return append([]string(nil), m.path...) }
 func (m *Menu) FocusedID() string    { return m.focus[m.parent()] }
@@ -169,8 +194,16 @@ func (m *Menu) Title() string {
 	return strings.Join(labels, " / ")
 }
 func (m *Menu) Open(id, returnID string) MenuEvent {
-	path := []string{}
+	var overflow []string
 	at := id
+	if id == "@overflow" {
+		if len(m.barOverflow) == 0 {
+			return MenuEvent{}
+		}
+		overflow = m.barOverflow
+		at = ""
+	}
+	path := []string{}
 	for at != "" {
 		n, ok := m.index[at]
 		if !ok || m.items[n].Disabled || m.items[n].Separator {
@@ -179,6 +212,7 @@ func (m *Menu) Open(id, returnID string) MenuEvent {
 		path = append([]string{at}, path...)
 		at = m.items[n].Parent
 	}
+	m.overflow = overflow
 	m.caller = returnID
 	m.path = path
 	for n, child := range path {
@@ -188,12 +222,12 @@ func (m *Menu) Open(id, returnID string) MenuEvent {
 		}
 		m.focus[parent] = child
 	}
-	m.context = id == ""
+	m.context = id == "" || overflow != nil
 	m.opened = true
 	if len(path) > 0 {
 		m.bar = path[0]
 	}
-	if id != "" && len(m.children[id]) == 0 {
+	if id != "" && overflow == nil && len(m.children[id]) == 0 {
 		return m.finish("activate", id)
 	}
 	m.reconcile()
@@ -201,6 +235,7 @@ func (m *Menu) Open(id, returnID string) MenuEvent {
 }
 func (m *Menu) finish(kind, id string) MenuEvent {
 	m.opened = false
+	m.overflow = nil
 	m.path = nil
 	return MenuEvent{kind, id, m.caller}
 }
@@ -216,7 +251,7 @@ func (m *Menu) choices() []string {
 		ids = append(ids, "@back")
 	}
 	p := m.parent()
-	for _, id := range m.children[p] {
+	for _, id := range m.popupChildren(p) {
 		if m.usable(id, p) {
 			ids = append(ids, id)
 		}
@@ -242,7 +277,7 @@ func (m *Menu) Focus(id string) bool {
 		m.focus[m.parent()] = id
 		return true
 	}
-	if !m.usable(id, m.parent()) {
+	if !m.popupUsable(id, m.parent()) {
 		return false
 	}
 	m.focus[m.parent()] = id
@@ -273,7 +308,7 @@ func (m *Menu) Handle(action, value string, height int) MenuEvent {
 		}
 		return m.switchRoot(-1)
 	case "right":
-		if m.usable(id, p) && len(m.children[id]) > 0 {
+		if m.popupUsable(id, p) && len(m.children[id]) > 0 {
 			return m.enter(id)
 		}
 		if !m.backAllowed() && !m.context {
@@ -284,7 +319,7 @@ func (m *Menu) Handle(action, value string, height int) MenuEvent {
 		if id == "@back" {
 			return m.Back()
 		}
-		if !m.usable(id, p) {
+		if !m.popupUsable(id, p) {
 			return MenuEvent{}
 		}
 		if len(m.children[id]) > 0 {
@@ -295,7 +330,7 @@ func (m *Menu) Handle(action, value string, height int) MenuEvent {
 		if len(value) != 1 {
 			return MenuEvent{}
 		}
-		for _, candidate := range m.children[p] {
+		for _, candidate := range m.popupChildren(p) {
 			i := m.items[m.index[candidate]]
 			if m.usable(candidate, p) && i.Mnemonic != "" && strings.EqualFold(i.Mnemonic, value) {
 				m.focus[p] = candidate
@@ -365,6 +400,12 @@ func (m *Menu) switchRoot(delta int) MenuEvent {
 	return MenuEvent{}
 }
 func (m *Menu) HandleBar(action, value string) MenuEvent {
+	if action == "overflow" {
+		if len(m.barOverflow) != 0 {
+			return MenuEvent{Kind: "open_request", ID: "@overflow"}
+		}
+		return MenuEvent{}
+	}
 	ids := []string{}
 	for _, id := range m.children[""] {
 		if m.usable(id, "") {

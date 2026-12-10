@@ -76,11 +76,21 @@ Context roots do not open other main menus through left/right. Child levels incl
 
 Primary/secondary text, shortcuts and child indicators fit terminal cells. Long labels use `~`; shortcut width is limited. Cues include focus `>`, Back `<`, child `›` (ASCII `>`), separator `─` (ASCII `-`), and `*` when an icon lacks an ASCII alternative. ASCII mode does not translate Korean labels/original data. Control characters display as spaces; tag-looking text remains literal. Korean labels use `파일(F)`. For ASCII labels, underline the first case-insensitive match, as in <u>F</u>ile. Append a parenthesized mnemonic when the label contains non-ASCII characters or has no match. Disabled items have no mnemonic underline. Keep padding between bar items and the separate right-aligned command shortcut column. Anchor a bar popup to the start cell of its item in the current layout and a context menu to the invoking cell.
 
+### Menu bar overflow
+
+On narrow terminals, the menu bar first reduces inter-item space to one column. If the full labels still do not fit, the remaining items move into the `>` menu as a group. A click on `>` or the bar action `overflow` returns `open_request` with ID `@overflow`. Pass that ID to the existing `open` call with the actual caller ID. The SDK lists the hidden items in source order. The host still assigns popup geometry using the bar anchor and draws the popup. Widening the terminal restores normal spacing and order. An already open overflow popup retains the items it was opened with until dismissal or a source update. The examples bind `>` to the same bar action. This behavior is available from 0.12.9.
+
+Use `OverflowOpened` in Go or `overflow_opened` in Rust to choose a localized popup title. `Next` identifies the right-edge control. The older `Previous` field stays false in this layout.
+
+[TVR-39 verification](evidence/tvr39-menu-overflow-results.json)
+
+![Narrow menu bar with More menus open](images/menu-overflow-en.png)
+
 ## Popup and host boundary
 
 Version 0.12.8 includes these menu changes in all seven SDKs. Through 0.12.7 menus use the earlier colors and single border. The new palettes use `menu.surface` for the bar, popup frame, padding and blank rows, `menu.selection` for the current item and `menu.disabled` for disabled items. When the disabled and normal foregrounds coincide, use the `Dim` attribute.
 
-The default border is single. Selecting double draws `╔═╗`, `║` and `╚═╝` independently of focus. Both settings use `+ - |` in ASCII. The selected row shows a selection background and `>`. In Go set `view.PopupBorder = tuivory.MenuBorderDouble`. For an application palette, `tuivory.MenuPalette(base, theme, profile)` supplies missing menu roles. In Rust set `menu.popup_border = tuivory::menu::MenuPopupBorder::Double`. See the [other five SDK APIs](language-menu.en.md) for their calls.
+Menu, context, and overflow popups default to a double border (`╔═╗`, `║`, `╚═╝`) independently of focus. Version 0.12.8 defaults to a single border. The new default is available from 0.12.9. Both settings use `+ - |` in ASCII. The selected row shows a selection background and `>`. For a single border in Go, set `view.PopupBorder = tuivory.MenuBorderSingle`. For an application palette, `tuivory.MenuPalette(base, theme, profile)` supplies missing menu roles. In Rust set `menu.popup_border = tuivory::menu::MenuPopupBorder::Single`. See the [other five SDK APIs](language-menu.en.md) for their calls.
 
 Go `Menu.PopupAnchor(bar, source)` and Rust `Menu::popup_anchor(bar, source)` return the visible root item’s cells. Context popups, including nested levels, keep the original source rectangle. Recompute the anchor after resizing.
 

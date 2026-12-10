@@ -150,7 +150,8 @@ class MenuBarLayout:
 class Menu:
     def __init__(self,items):
         self._items=[];self._by_id={};self._children={};self._path=[];self._focus={};self._top={}
-        self.opened=False;self.context=False;self.return_id='';self.bar='';self.bar_first=0
+        self._bar_overflow=[];self._overflow=[]
+        self.opened=False;self.context=False;self.return_id='';self.bar=''
         self.back_label='Back';self.empty_label='(empty)';self._hits=[];self._width=0
         self.set_items(items)
 
@@ -186,7 +187,9 @@ class Menu:
         self._focus={p:id for p,id in self._focus.items() if not p or p in by_id}
         self._top={p:top for p,top in self._top.items() if not p or p in by_id}
         self._hits=[]
+        self._bar_overflow=[]
         if not self._usable(self.bar,''):self.bar=self._first('')
+        if self._overflow:return self.close()
         for n,id in enumerate(self._path):
             if not self._usable(id,self._path[n-1] if n else '') or not self._children.get(id):return self.close()
         if self.opened:self._reconcile()
@@ -201,6 +204,12 @@ class Menu:
         i=self._by_id.get(id)
         return bool(i is not None and i.parent==parent and not i.disabled and not i.separator)
 
+    def _popup_children(self,parent):
+        return self._overflow if not parent and self._overflow else self._children.get(parent,[])
+
+    def _popup_usable(self,id,parent):
+        return self._usable(id,parent) and (parent or not self._overflow or id in self._overflow)
+
     def _first(self,parent):return next((id for id in self._children.get(parent,[]) if self._usable(id,parent)),'')
 
     def _back_allowed(self):return len(self._path)>1 or self.context and bool(self._path)
@@ -208,7 +217,10 @@ class Menu:
     def _reconcile(self):
         p=self._parent();id=self._focus.get(p,'')
         if id=='@back' and self._back_allowed():return
-        if not self._usable(id,p):self._focus[p]=self._first(p) or ('@back' if self._back_allowed() else '')
+        if not self._popup_usable(id,p):self._focus[p]=next((i for i in self._popup_children(p) if self._usable(i,p)), '') or ('@back' if self._back_allowed() else '')
+
+    @property
+    def overflow_opened(self):return bool(self._overflow)
 
     @property
     def focused(self):return self._focus.get(self._parent(),'')
@@ -221,19 +233,21 @@ class Menu:
     def _event(self,kind='',id=''):return MenuEvent(kind,id,self.return_id)
 
     def _finish(self,kind,id=''):
-        self.opened=False;self._path=[];self._hits=[];return self._event(kind,id)
+        self._overflow=[];self.opened=False;self._path=[];self._hits=[];return self._event(kind,id)
 
     def open(self,id='',return_id=''):
-        path=[];at=id
+        overflow = self._bar_overflow if id == '@overflow' else []
+        if id == '@overflow' and not overflow:return MenuEvent()
+        path=[];at='' if overflow else id
         while at:
             item=self._by_id.get(at)
             if item is None or item.disabled or item.separator:return MenuEvent()
             path.insert(0,at);at=item.parent
         self.return_id=return_id;self._path=path;self._hits=[]
         for n,child in enumerate(path):self._focus[path[n-1] if n else '']=child
-        self.context=not id;self.opened=True
+        self._overflow=overflow;self.context=not id or bool(overflow);self.opened=True
         if path:self.bar=path[0]
-        if id and not self._children.get(id):return self._finish('activate',id)
+        if id and not overflow and not self._children.get(id):return self._finish('activate',id)
         self._reconcile();return self._event('open',id)
 
     def close(self):return self._finish('close') if self.opened else MenuEvent()
@@ -245,7 +259,7 @@ class Menu:
 
     def focus(self,id):
         if not self.opened:return False
-        if id=='@back' and self._back_allowed() or self._usable(id,self._parent()):self._focus[self._parent()]=id;return True
+        if id=='@back' and self._back_allowed() or self._popup_usable(id,self._parent()):self._focus[self._parent()]=id;return True
         return False
 
     def _enter(self,id):
@@ -267,19 +281,19 @@ class Menu:
         if action=='close':return self.close()
         if action=='left':return self.back() if self._back_allowed() else MenuEvent() if self.context else self._switch_root(False)
         if action=='right':
-            if self._usable(id,p) and self._children.get(id):return self._enter(id)
+            if self._popup_usable(id,p) and self._children.get(id):return self._enter(id)
             return self._switch_root(True) if not self._back_allowed() and not self.context else MenuEvent()
         if action=='activate':
             if id=='@back':return self.back()
-            if not self._usable(id,p):return MenuEvent()
+            if not self._popup_usable(id,p):return MenuEvent()
             return self._enter(id) if self._children.get(id) else self._finish('activate',id)
         if action=='mnemonic':
             if len(value)!=1 or not value.isascii() or not value.isalnum():return MenuEvent()
-            for candidate in self._children.get(p,[]):
+            for candidate in self._popup_children(p):
                 item=self._by_id[candidate]
-                if self._usable(candidate,p) and item.mnemonic and item.mnemonic.lower()==value.lower():self._focus[p]=candidate;return self.handle('activate','',height)
+                if self._popup_usable(candidate,p) and item.mnemonic and item.mnemonic.lower()==value.lower():self._focus[p]=candidate;return self.handle('activate','',height)
             return MenuEvent()
-        ids=(['@back'] if self._back_allowed() else [])+[id for id in self._children.get(p,[]) if self._usable(id,p)]
+        ids=(['@back'] if self._back_allowed() else [])+[id for id in self._popup_children(p) if self._usable(id,p)]
         if not ids:return MenuEvent()
         at=ids.index(id) if id in ids else 0
         if action in ('previous','up'):at=(at+len(ids)-1)%len(ids)
@@ -292,6 +306,7 @@ class Menu:
         self._focus[p]=ids[at];return self._event('focus',ids[at])
 
     def handle_bar(self,action,value=''):
+        if action == 'overflow':return MenuEvent('open_request','@overflow') if self._bar_overflow else MenuEvent()
         ids=[id for id in self._children.get('',[]) if self._usable(id,'')]
         if not ids:return MenuEvent()
         at=ids.index(self.bar) if self.bar in ids else 0
@@ -325,7 +340,7 @@ class Menu:
         return item.label + suffix
 
     def _rows(self):
-        return ([MenuItem('@back',self.back_label),MenuItem('',separator=True)] if self._back_allowed() else [])+[self._by_id[id] for id in self._children.get(self._parent(),[])]
+        return ([MenuItem('@back',self.back_label),MenuItem('',separator=True)] if self._back_allowed() else [])+[self._by_id[id] for id in self._popup_children(self._parent())]
 
     @staticmethod
     def _row_prefix(item, selected, ascii):
@@ -393,7 +408,7 @@ class Menu:
                 prefix_width = cells(self._row_prefix(item, row.focused, ascii))
                 self._draw_mnemonic(canvas, rect.x, rect.y+y, row.id, row.role, row.spans[0].text, prefix_width)
 
-    def draw_popup(self, canvas, rect, title='', *, padding=1, ascii=False, border='single'):
+    def draw_popup(self, canvas, rect, title='', *, padding=1, ascii=False, border='double'):
         """Draw inside the host's rectangle; return the content hit-test rectangle."""
         if not self.opened:
             return Rect(rect.x, rect.y, 0, 0)
@@ -408,26 +423,44 @@ class Menu:
         self.draw(canvas, content, ascii=ascii)
         return content
 
-    def bar_layout(self,width):
-        width=max(0,min(width,65535));out=MenuBarLayout()
-        if width<3:return out
-        ids=[id for id in self._children.get('',[]) if not self._by_id[id].separator]
-        if not ids:return out
-        target=ids.index(self.bar) if self.bar in ids else 0;self.bar_first=min(self.bar_first,target)
-        size=lambda n:min(24,cells(self._label(self._by_id[ids[n]]))+2)
-        while self.bar_first<target and sum(size(n)for n in range(self.bar_first,target+1))>width-2:self.bar_first+=1
-        while self.bar_first>0 and sum(size(n)for n in range(self.bar_first-1,target+1))<=width-2:self.bar_first-=1
-        x=1;last=self.bar_first
-        for n,id in enumerate(ids[self.bar_first:],self.bar_first):
-            if x>=width-1:break
-            i=self._by_id[id];w=min(size(n),width-1-x);current=id==self.bar;role='menu.disabled' if i.disabled else 'menu.selection' if current else 'menu.surface'
-            out.cells.append(MenuBarCell(id,clip(' '+self._label(i)+' ',w,True),role,x,w,current));x+=w;last=n+1
-        out.previous=self.bar_first>0;out.next=last<len(ids);return out
+    def bar_layout(self, width):
+        width = max(0, min(width, 65535))
+        out = MenuBarLayout()
+        self._bar_overflow = []
+        if not width:
+            return out
+        items = []
+        for id in self._children.get('', []):
+            item = self._by_id[id]
+            if not item.separator:
+                text = clean(self._label(item))
+                items.append((item, text, max(1, cells(text))))
+        compact = sum(w + 1 for _, _, w in items) - 1
+        padded = compact + len(items) + 3 <= width
+        x = 1 if padded else 0
+        limit = width - 2 if compact > width else width
+        for index, (item, text, w) in enumerate(items):
+            if padded:
+                text, w = ' ' + text + ' ', w + 2
+            if x + w > limit:
+                self._bar_overflow = [hidden.id for hidden, _, _ in items[index:]]
+                break
+            current = item.id == self.bar
+            role = 'menu.disabled' if item.disabled else 'menu.selection' if current else 'menu.surface'
+            out.cells.append(MenuBarCell(item.id, text, role, x, w, current))
+            x += w + (0 if padded else 1)
+        out.next = bool(self._bar_overflow)
+        return out
 
     def popup_anchor(self, bar: Rect, source: Rect) -> Rect:
         """Use the open root's visible bar cells, or keep the source anchor."""
-        if self.opened and not self.context and bar.height > 0 and self._path:
-            for cell in self.bar_layout(bar.width).cells:
+        if not self.opened or bar.height <= 0:
+            return source
+        layout = self.bar_layout(bar.width)
+        if bar.width > 0 and (self._overflow or (layout.next and not self.context and self._path and self._path[0] in self._bar_overflow)):
+            return Rect(bar.x + bar.width - 1, bar.y, 1, 1)
+        if not self.context and self._path:
+            for cell in layout.cells:
                 if cell.id == self._path[0]:
                     return Rect(bar.x + cell.start, bar.y, cell.width, 1)
         return source
@@ -436,7 +469,7 @@ class Menu:
         if x<0 or x>=width:return MenuEvent()
         layout=self.bar_layout(width)
         if x==0 and layout.previous:return self.handle_bar('previous')
-        if x+1==width and layout.next:return self.handle_bar('next')
+        if x+1==width and layout.next:return self.handle_bar('overflow')
         for cell in layout.cells:
             if cell.start<=x<cell.start+cell.width and self._usable(cell.id,''):self.bar=cell.id;return MenuEvent('open_request',cell.id)
         return MenuEvent()
@@ -447,9 +480,11 @@ class Menu:
         for cell in layout.cells:
             canvas.fill(Rect(rect.x+cell.start,rect.y,cell.width,1),cell.role)
             canvas.write(rect.x+cell.start,rect.y,cell.text,cell.role,width=cell.width,preserve_background=False)
-            self._draw_mnemonic(canvas, rect.x+cell.start, rect.y, cell.id, cell.role, cell.text, 1)
+            self._draw_mnemonic(canvas, rect.x+cell.start, rect.y, cell.id, cell.role, cell.text, (cell.width-max(1,cells(self._label(self._by_id[cell.id]))))//2)
         if layout.previous:canvas.write(rect.x,rect.y,'<','menu.surface',width=1)
-        if layout.next:canvas.write(rect.x+rect.width-1,rect.y,'>','menu.surface',width=1)
+        if layout.next:
+            role = 'menu.selection' if self.overflow_opened or self.bar in self._bar_overflow else 'menu.surface'
+            canvas.write(rect.x+rect.width-1,rect.y,'>',role,width=1)
 
 
 def menu_placement(anchor,viewport,width,height):

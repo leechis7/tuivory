@@ -3,6 +3,7 @@ package tuivory
 import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
+	"slices"
 )
 
 // MenuKey maps component-local keys only. Hosts assign F10, Alt and global keys.
@@ -45,7 +46,7 @@ const (
 )
 
 // MenuView uses selection cues independently of focus. Its enclosing
-// PanelView uses PopupBorder and preserves the ASCII fallback in either mode.
+// PanelView uses PopupBorder, which NewMenuView defaults to double. Both borders support ASCII.
 type MenuView struct {
 	*RowsView
 	ASCII       bool
@@ -54,7 +55,7 @@ type MenuView struct {
 
 func NewMenuView(model *Menu, palette Palette, ascii bool, onEvent func(MenuEvent)) (*MenuView, error) {
 	height := 1
-	v := &MenuView{ASCII: ascii}
+	v := &MenuView{ASCII: ascii, PopupBorder: MenuBorderDouble}
 	rows, e := NewRowsView(func(w, h int) []ComponentLine {
 		height = h
 		lines := model.Layout(w, h, v.ASCII)
@@ -133,10 +134,16 @@ func NewMenuBarView(model *Menu, palette Palette, onEvent func(MenuEvent)) (*Row
 		}
 		for _, c := range l.Cells {
 			span := ComponentSpan{Start: c.Start, Width: c.Width, Text: c.Text, Role: c.Role, Focused: c.Focused}
-			line.Spans = appendMenuMnemonic(append(line.Spans, span), model.items[model.index[c.ID]], span, 1)
+			item := model.items[model.index[c.ID]]
+			padding := (c.Width - max(1, gridTextWidth(menuLabel(item)))) / 2
+			line.Spans = appendMenuMnemonic(append(line.Spans, span), item, span, padding)
 		}
 		if l.Next && w > 0 {
-			line.Spans = append(line.Spans, ComponentSpan{Start: w - 1, Width: 1, Text: ">", Role: "menu.surface"})
+			role := "menu.surface"
+			if model.OverflowOpened() || slices.Contains(model.barOverflow, model.bar) {
+				role = "menu.selection"
+			}
+			line.Spans = append(line.Spans, ComponentSpan{Start: w - 1, Width: 1, Text: ">", Role: role})
 		}
 		return []ComponentLine{line}
 	}, palette)
@@ -151,6 +158,9 @@ func NewMenuBarView(model *Menu, palette Palette, onEvent func(MenuEvent)) (*Row
 	}
 	v.Key = func(e *tcell.EventKey) {
 		a, s := MenuKey(e)
+		if s == ">" {
+			a = "overflow"
+		}
 		if a == "next" {
 			a = "activate"
 		}

@@ -89,10 +89,12 @@ class MenuPresentation(unittest.TestCase):
                         demo.pointer(area.x + edit.start, area.y, 0)
                         for width in (14, 70):
                             demo.draw(canvas, ui.Rect(area.x, area.y, width, area.height), ascii=ascii)
-                            active = next(c for c in menu.bar_layout(width).cells if c.focused)
-                            self.assertEqual(demo.popup.x, min(area.x + active.start, area.x + width - demo.popup.width))
+                            active = next((c for c in menu.bar_layout(width).cells if c.focused), None)
+                            self.assertEqual(demo.popup.x, min(area.x + (active.start if active else width-1), area.x + width - demo.popup.width))
                         self.assertEqual(menu.path, ['edit'])
                         menu.open('file', 'editor')
+                        menu.draw_popup(canvas, ui.Rect(1, 2, 24, 9), ascii=ascii)
+                        self.assertEqual(canvas.data[2][1].text, '+' if ascii else '╔')
                         for border in ('single', 'double'):
                             self.assertTrue(menu.focus('new'))
                             canvas.write(0, 2, '界' * 15)
@@ -132,3 +134,23 @@ class MenuPresentation(unittest.TestCase):
         self.assertIn(label + '(O)', row.text)
         menu.open('file', 'editor')
         self.assertEqual(menu.popup_anchor(viewport, source), ui.Rect(4, 1, ui.cells(' 파일(F) '), 1))
+
+    def test_compact_bar_and_overflow(self):
+        menu = ui.Menu([ui.MenuItem('file', 'File', mnemonic='f'),
+                        ui.MenuItem('edit', '편집', mnemonic='e'),
+                        ui.MenuItem('off', 'Unavailable', disabled=True)])
+        self.assertEqual(len(menu.bar_layout(40).cells), 3)
+        full = menu.bar_layout(24)
+        self.assertEqual([c.text for c in full.cells], ['File', '편집(E)', 'Unavailable'])
+        self.assertFalse(full.next)
+        self.assertEqual(menu.bar_click(4,24).kind, '')
+        self.assertEqual([c.id for c in menu.bar_layout(9).cells], ['file'])
+        self.assertEqual(menu.bar_click(8,9).id, '@overflow')
+        self.assertEqual(menu.handle_bar('overflow').id, '@overflow')
+        menu.open('@overflow', 'editor')
+        self.assertTrue(menu.overflow_opened)
+        self.assertFalse(menu.focus('file') or menu.focus('off'))
+        self.assertEqual(menu.focused, 'edit')
+        self.assertEqual(menu.handle('activate').return_id, 'editor')
+        self.assertEqual(menu.bar_click(0,1).id, '@overflow')
+        self.assertFalse(menu.bar_layout(40).next)

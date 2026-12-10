@@ -72,15 +72,25 @@ let event = menu.open("edit", "editor");
 
 문맥 루트에서는 left/right로 다른 주 메뉴를 자동 열지 않습니다. 하위에는 `@back` 행과 구분선을 표시하며 `BackLabel`을 번역할 수 있습니다. `Focus/focus`는 활성 레벨의 사용 가능 항목 또는 뒤로 행만 선택합니다. `Click/click`은 선택 후 요청을 반환합니다. 호버는 포커스만 바꿉니다. Go 어댑터는 휠·클릭을 연결하고 더블 클릭의 중복 동작을 무시합니다. Rust 호스트는 프레임워크 마우스를 모델 요청으로 연결합니다.
 
-`HandleBar / handle_bar`의 previous/next/left/right/first/last는 메뉴 바 포커스, activate/down/mnemonic은 open_request입니다. `BarLayout / bar_layout`은 셀 위치와 양끝 넘침 상태, `BarClick / bar_click`은 항목 열기/넘침 탐색 요청을 제공합니다. 실제 입력 포커스·전역 F10/Alt 연결은 앱 책임이며 `MenuKey`는 내부 방향키/Enter/Esc/mnemonic만 변환합니다.
+`HandleBar / handle_bar`의 previous/next/left/right/first/last는 메뉴 바 포커스, activate/down/mnemonic은 open_request입니다. `BarLayout / bar_layout`은 셀 위치와 오른쪽 넘침 상태, `BarClick / bar_click`은 항목 열기/넘침 탐색 요청을 제공합니다. 실제 입력 포커스·전역 F10/Alt 연결은 앱 책임이며 `MenuKey`는 내부 방향키/Enter/Esc/mnemonic만 변환합니다.
 
 주 텍스트·보조 설명·단축키·하위 표시를 셀 폭 안에 배치합니다. 긴 제목은 `~`로 줄이고 단축키에 쓰는 폭을 제한합니다. 포커스 `>`, 뒤로 `<`, 하위 `›`(ASCII `>`)와 구분선 `─`(ASCII `-`)을 사용합니다. 아이콘은 ASCII 대체가 없으면 `*`로 표시합니다. ASCII 옵션이 앱의 한국어 라벨/원문을 영문으로 바꾸지는 않습니다. 제어 문자는 표시에서 공백으로 바꾸고 태그처럼 보이는 문구도 리터럴입니다. 한글은 `파일(F)`로 표시하고 영문 메뉴는 <u>F</u>ile처럼 라벨 안에서 대소문자와 관계없이 처음 일치한 글자에 밑줄을 긋습니다. ASCII 문자로만 이루어진 라벨에서 일치하는 글자가 있으면 밑줄을 쓰며, 라벨에 일치하는 글자가 없거나 비ASCII 문자가 포함되면 괄호 단축문자를 붙입니다. 비활성 항목에는 밑줄을 그리지 않습니다. 메뉴 바의 항목 사이 여백과 오른쪽 명령 단축키 열은 유지합니다. 메뉴 바에서 열 때에는 현재 레이아웃이 반환한 항목의 시작 셀을 앵커로 사용하고, 문맥 메뉴는 호출 셀을 사용합니다.
+
+### 좁은 창과 넘침 메뉴
+
+창이 좁아지면 메뉴 바는 항목 사이 여백을 먼저 한 칸으로 줄입니다. 그래도 공간이 모자라면 남은 메뉴를 `>`로 열 수 있고 메뉴 바에는 온전한 라벨만 남습니다. `>` 클릭이나 메뉴 바의 `overflow` 동작은 ID가 `@overflow`인 `open_request`를 반환합니다. 앱은 이 ID와 실제 복귀 대상을 기존 `open` 호출에 넘기고 메뉴 바 앵커로 팝업을 배치합니다. 창을 다시 넓히면 원래 여백과 순서가 복원됩니다. 이미 열린 넘침 메뉴는 닫히거나 항목 원본이 갱신될 때까지 열 당시 항목을 유지합니다. 예제는 `>` 키도 같은 동작에 연결합니다. 이 변경은 0.12.9부터 사용할 수 있습니다.
+
+Go의 `OverflowOpened`, Rust의 `overflow_opened`로 팝업 제목을 현지화할 수 있습니다. `Next`는 오른쪽 끝의 넘침 버튼이 표시되는 상태입니다. 기존 `Previous` 필드는 이 배치에서 false입니다.
+
+[TVR-39 로컬 검증](evidence/tvr39-menu-overflow-results.json)
+
+![좁은 메뉴 바에서 더 많은 메뉴를 연 화면](images/menu-overflow.png)
 
 ## 팝업·앱 경계
 
 0.12.8은 7개 SDK에 TVR-38 메뉴 개선을 제공합니다. 0.12.7까지는 단일선과 기존 메뉴 색을 제공합니다. 새 기본 팔레트는 메뉴 바·팝업 테두리·여백·빈 줄을 `menu.surface`, 현재 항목을 `menu.selection`, 비활성 항목을 `menu.disabled`로 그립니다. 일반 글자와 비활성 전경이 같은 팔레트는 밝기를 낮추는 `Dim`을 사용합니다.
 
-단일선이 기본입니다. 이중선을 선택하면 포커스와 관계없이 `╔═╗`·`║`·`╚═╝`로 표시하며 ASCII에서는 두 설정 모두 `+ - |`로 그립니다. 현재 항목은 선택 바탕과 `>`로 표시합니다. Go는 `view.PopupBorder = tuivory.MenuBorderDouble`로 설정하고, 앱 자체 팔레트에는 `tuivory.MenuPalette(base, theme, profile)`로 빠진 메뉴 역할을 채울 수 있습니다. Rust는 `menu.popup_border = tuivory::menu::MenuPopupBorder::Double`을 사용합니다. 나머지 다섯 SDK의 호출법은 [언어별 메뉴 API](language-menu.md)에 있습니다.
+0.12.9부터 메뉴·문맥·넘침 팝업은 포커스와 관계없이 이중선(`╔═╗`·`║`·`╚═╝`)이 기본입니다. 0.12.8의 기본값은 단일선입니다. ASCII에서는 두 설정 모두 `+ - |`로 그립니다. 현재 항목은 선택 바탕과 `>`로 표시합니다. 단일선을 쓰려면 Go에서 `view.PopupBorder = tuivory.MenuBorderSingle`로 설정합니다. 앱 자체 팔레트에는 `tuivory.MenuPalette(base, theme, profile)`로 빠진 메뉴 역할을 채울 수 있습니다. Rust는 `menu.popup_border = tuivory::menu::MenuPopupBorder::Single`을 사용합니다. 나머지 다섯 SDK의 호출법은 [언어별 메뉴 API](language-menu.md)에 있습니다.
 
 Go `Menu.PopupAnchor(bar, source)`와 Rust `Menu::popup_anchor(bar, source)`는 현재 보이는 루트 항목의 셀 영역을 반환합니다. 문맥 메뉴는 하위로 들어가도 원래 호출 위치를 유지합니다. 화면 크기가 바뀌면 앵커를 다시 계산합니다.
 

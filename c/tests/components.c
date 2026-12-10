@@ -93,7 +93,14 @@ static void menu_presentation(const char *theme, const char *profile, int en,
   assert(!strcmp(tui_menu_bar_click(m, boundary - 1, 40).id, "file"));
   assert(!strcmp(tui_menu_bar_click(m, boundary, 40).id, "edit"));
   TuiMenuBarLayout bar;
-  assert(tui_menu_bar_layout(m, 7, &bar) == TUI_OK && bar.previous);
+  assert(tui_menu_bar_layout(m, 7, &bar) == TUI_OK && bar.next);
+  assert(!strcmp(tui_menu_bar_click(m, 6, 7).id, "@overflow"));
+  assert(!strcmp(tui_menu_handle_bar(m, "overflow", "").id, "@overflow"));
+  assert(!strcmp(tui_menu_open(m, "@overflow", "editor").kind, "open"));
+  assert(tui_menu_overflow_opened(m));
+  assert(!strcmp(tui_menu_click_id(m, "edit").kind, "open"));
+  assert(!strcmp(tui_menu_click_id(m, "copy").return_id, "editor"));
+  assert(!strcmp(tui_menu_bar_click(m, 0, 1).id, "@overflow"));
   assert(tui_menu_bar_layout(m, 40, &bar) == TUI_OK && !bar.previous);
   assert(bar.count == 2 && bar.cells[1].start == boundary);
   TuiRect source = {36, 5, 1, 1}, bar_area = {2, 0, 40, 1};
@@ -115,6 +122,9 @@ static void menu_presentation(const char *theme, const char *profile, int en,
   assert(count == 2 && strstr(rows[0].text, joined) && strstr(rows[0].text, "Ctrl+O"));
   TuiRect popup = {2, 1, 26, 7}, content;
   assert(tui_menu_draw_popup(m, c, popup, "", 1, ascii, &content) == TUI_OK);
+  menu_cell(c, 2, 1, theme, profile, ascii ? "+" : "╔", "menu.surface");
+  assert(tui_menu_draw_popup_with_border(m, c, popup, "", 1, ascii,
+                                        TUI_MENU_BORDER_SINGLE, &content) == TUI_OK);
   menu_cell(c, 2, 1, theme, profile, ascii ? "+" : "┌", "menu.surface");
   assert(tui_canvas_write(c, 1, 2, "한", "editor", 0, 2) == TUI_OK);
   assert(tui_canvas_write(c, 27, 2, "한", "editor", 0, 2) == TUI_OK);

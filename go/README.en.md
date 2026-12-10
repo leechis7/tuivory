@@ -24,12 +24,12 @@ TVR-7 in 0.11.0: [grid editing and data work](../docs/grid-workspace.en.md). Ext
 
 The library owns component rendering/internal interaction; hosts own real screens, global keys, cross-component focus and business bindings. Examples are optional compositions, not required screen templates. [Component/application boundary](../docs/component-boundary.en.md).
 
-Product version is **0.12.8** in root `VERSION`. The Go module is distributed through subdirectory tag `go/v0.12.8`. [Release guide](../docs/release-0.12.8.en.md).
+Product version is **0.12.9** in root `VERSION`. The Go module is distributed through subdirectory tag `go/v0.12.9`. [Release guide](../docs/release-0.12.9.en.md).
 
 All Go implementation code and module configuration live in this directory. The module path is `github.com/leechis7/tuivory/go`; the package name is `tuivory`. Requires Go 1.24 or later.
 
 ```sh
-go get github.com/leechis7/tuivory/go@v0.12.8
+go get github.com/leechis7/tuivory/go@v0.12.9
 ```
 
 ```go
@@ -40,7 +40,7 @@ if err != nil { return err }
 theme.Form(form)
 ```
 
-The current release is `v0.12.8`, tagged `go/v0.12.8` because the module lives in `go/`. The first tag `go/v0.0.1` is preserved.
+The current release is `v0.12.9`, tagged `go/v0.12.9` because the module lives in `go/`. The first tag `go/v0.0.1` is preserved.
 
 From the repository root:
 
@@ -69,7 +69,7 @@ The [tabs, panels, splitters, status, and breadcrumbs guide](../docs/workspace.e
 
 [Overlay drawing API](../docs/overlay-drawing.en.md): CJK/emoji edges of popups, cards and shadows, and post-Show output tests.
 
-Go menus support hierarchical navigation, command shortcuts, disabled-item input blocking and a return target for focus. Version 0.12.8 adds menu-specific colors for ordinary, selected and disabled items, localized mnemonic cues (<u>F</u>ile and `파일(F)`) and an optional double border independent of focus. Add the menu roles to a custom palette with `MenuPalette` and choose the double frame with `view.PopupBorder = tuivory.MenuBorderDouble`. [Menu API and bilingual examples](../docs/menus.en.md)
+Go menus support hierarchical navigation, command shortcuts, disabled-item input blocking and a return target for focus. Version 0.12.8 adds menu-specific colors for ordinary, selected and disabled items, localized mnemonic cues (<u>F</u>ile and `파일(F)`) and an optional double border independent of focus. Add the menu roles to a custom palette with `MenuPalette` and choose the double frame with `view.PopupBorder = tuivory.MenuBorderDouble` in 0.12.8. Version 0.12.9 defaults to double and accepts `tuivory.MenuBorderSingle`. [Menu API and bilingual examples](../docs/menus.en.md)
 
 Version 0.5.0 TextOnSurface / Styles::text_on_surface and ControlStyleOnSurface / Styles::control_on_surface bind plain text to its real surface and correct contrast. Preserve original tokens/raw styles and explicit state/custom backgrounds. [Bilingual surface design guide](../design/surfaces.en.md).
 

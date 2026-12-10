@@ -339,6 +339,8 @@ void tui_menu_free(TuiMenu *menu);
 TuiMenuEvent tui_menu_set_items(TuiMenu *menu, const TuiMenuItem *items,
                                 size_t count);
 const TuiMenuItem *tui_menu_items(const TuiMenu *menu, size_t *count);
+/* True while the menu-bar overflow or one of its submenus is open. */
+int tui_menu_overflow_opened(const TuiMenu *menu);
 int tui_menu_opened(const TuiMenu *menu);
 const char *tui_menu_focused(const TuiMenu *menu);
 const char *tui_menu_return_id(const TuiMenu *menu);

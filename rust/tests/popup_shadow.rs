@@ -323,7 +323,7 @@ mod rendering {
                         })
                         .unwrap();
                         let b = t.backend().buffer();
-                        assert_eq!(b[(4, 3)].symbol(), "┌");
+                        assert_eq!(b[(4, 3)].symbol(), "╔");
                         assert!(
                             !b[(6, 5)].modifier.contains(Modifier::DIM),
                             "shadow leaked into popup {theme:?}/{profile:?}/{mode:?}"

@@ -101,13 +101,13 @@ final class MenuHost {
       var place =
           popupPlacement(at, area, Math.min(48, ((size[0] + 5) / 2) * 2), size[1] + 4, options);
       String title = menu.title(),
-             caption = title.isEmpty() ? (en ? "Context menu" : "문맥 메뉴") : title;
+             caption = title.isEmpty() ? (menu.overflowOpened() ? (en ? "More menus" : "더 많은 메뉴")
+                                                               : (en ? "Context menu" : "문맥 메뉴")) : title;
       Rect[] local = {new Rect(0, 0, 0, 0)};
       var layout = new Shadow(options).draw(c, place.bounds(),
           child
           -> local[0] = menu.drawPopup(
-                 child, new Rect(0, 0, child.width, child.height), caption, 1, ascii,
-                 context && !shadowDemo ? MenuBorder.DOUBLE : MenuBorder.SINGLE),
+                 child, new Rect(0, 0, child.width, child.height), caption, 1, ascii),
           ascii);
       content = new Rect(layout.card().x() + local[0].x(), layout.card().y() + local[0].y(),
           local[0].width(), local[0].height());
@@ -132,6 +132,14 @@ final class MenuHost {
       return;
     }
 
+    if (command.equals(">")) {
+      var request = menu.handleBar("overflow", "");
+      if (request.kind().equals("open_request")) {
+        anchor = null;
+        open(request.id());
+        return;
+      }
+    }
     if (action.equals("f10")) {
       if (menu.opened())
         sync(menu.close());

@@ -16,7 +16,7 @@ JDK 17 이상으로 컴파일하고 JVM 17 이상에서 실행합니다. 릴리�
 
 ```sh
 make build-java
-java -jar .cache/packages/java/tuivory-0.12.8.jar --demo tree --lang ko
+java -jar .cache/packages/java/tuivory-0.12.9.jar --demo tree --lang ko
 ```
 
 기본 예제는 명령어를 입력한 뒤 Enter를 누릅니다. 앱에서 선택하는 POSIX raw 세션은 OS의 `stty`와 `/dev/tty`를 사용합니다. 비대화형 출력은 `--snapshot`, 표현 비교는 `--ascii`·`--theme`·`--colors`로 선택합니다.

@@ -107,10 +107,8 @@ typedef struct {
 } MenuPopupPaint;
 static TuiResult menu_popup_paint(void *context, TuiCanvas *child) {
   MenuPopupPaint *p = context;
-  TuiMenuBorder border = p->host->context && !p->host->shadow_demo
-                             ? TUI_MENU_BORDER_DOUBLE : TUI_MENU_BORDER_SINGLE;
-  return tui_menu_draw_popup_with_border(p->host->menu, child, tui_canvas_bounds(child),
-                                         p->title, 1, p->ascii, border, &p->local);
+  return tui_menu_draw_popup(p->host->menu, child, tui_canvas_bounds(child),
+                             p->title, 1, p->ascii, &p->local);
 }
 static void menu_demo_draw(MenuDemo *h, TuiCanvas *c, TuiRect area, int ascii) {
   h->area = area;
@@ -176,6 +174,7 @@ static void menu_demo_draw(MenuDemo *h, TuiCanvas *c, TuiRect area, int ascii) {
                             &place) == TUI_OK) {
       MenuPopupPaint paint = {h,
                               title && *title ? title
+                              : tui_menu_overflow_opened(h->menu) ? (h->en ? "More menus" : "더 많은 메뉴")
                               : h->en         ? "Context menu"
                                               : "문맥 메뉴",
                               ascii,
@@ -198,6 +197,14 @@ static void menu_demo_handle(MenuDemo *h, const char *action,
                                             : 0;
     h->content = (TuiRect){0};
     return;
+  }
+  if (!strcmp(command, ">")) {
+    TuiMenuEvent request = tui_menu_handle_bar(h->menu, "overflow", "");
+    if (!strcmp(request.kind, "open_request")) {
+      h->anchored = 0;
+      menu_demo_open(h, request.id);
+      return;
+    }
   }
   if (!strcmp(action, "f10")) {
     if (tui_menu_opened(h->menu))

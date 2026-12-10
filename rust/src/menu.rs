@@ -45,8 +45,8 @@ pub struct MenuBarLayout {
 /// Menu popup border, independent of selection and host focus.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MenuPopupBorder {
-    #[default]
     Single,
+    #[default]
     Double,
 }
 
@@ -56,6 +56,8 @@ pub struct Menu {
     children: BTreeMap<String, Vec<String>>,
     opened: bool,
     context: bool,
+    bar_overflow: Vec<String>,
+    overflow: Vec<String>,
     path: Vec<String>,
     focus: BTreeMap<String, String>,
     top: BTreeMap<String, usize>,
@@ -202,6 +204,8 @@ impl Menu {
             children: BTreeMap::new(),
             opened: false,
             context: false,
+            bar_overflow: Vec::new(),
+            overflow: Vec::new(),
             path: vec![],
             focus: BTreeMap::new(),
             top: BTreeMap::new(),
@@ -222,12 +226,16 @@ impl Menu {
         self.items = items;
         self.index = index;
         self.children = children;
+        self.bar_overflow.clear();
         self.focus
             .retain(|p, _| p.is_empty() || self.index.contains_key(p));
         self.top
             .retain(|p, _| p.is_empty() || self.index.contains_key(p));
         if !self.usable(&self.bar, "") {
             self.bar = self.first("")
+        }
+        if !self.overflow.is_empty() {
+            return Ok(self.close());
         }
         for (n, id) in self.path.iter().enumerate() {
             let parent = if n > 0 { &self.path[n - 1] } else { "" };
@@ -242,6 +250,19 @@ impl Menu {
     }
     fn child_ids(&self, p: &str) -> Vec<String> {
         self.children.get(p).cloned().unwrap_or_default()
+    }
+    fn popup_ids(&self, parent: &str) -> Vec<String> {
+        if parent.is_empty() && !self.overflow.is_empty() {
+            self.overflow.clone()
+        } else {
+            self.child_ids(parent)
+        }
+    }
+    fn popup_usable(&self, id: &str, parent: &str) -> bool {
+        self.usable(id, parent)
+            && (!parent.is_empty()
+                || self.overflow.is_empty()
+                || self.overflow.iter().any(|root| root == id))
     }
     fn usable(&self, id: &str, p: &str) -> bool {
         self.index.get(id).is_some_and(|n| {
@@ -267,13 +288,21 @@ impl Menu {
         if id == "@back" && self.back_allowed() {
             return;
         }
-        if !self.usable(id, &p) {
-            let mut first = self.first(&p);
+        if !self.popup_usable(id, &p) {
+            let mut first = self
+                .popup_ids(&p)
+                .into_iter()
+                .find(|id| self.usable(id, &p))
+                .unwrap_or_default();
             if first.is_empty() && self.back_allowed() {
                 first = "@back".into()
             }
             self.focus.insert(p, first);
         }
+    }
+    /// Whether the bar’s overflow menu or one of its submenus is open.
+    pub fn overflow_opened(&self) -> bool {
+        !self.overflow.is_empty()
     }
     pub fn opened(&self) -> bool {
         self.opened
@@ -302,7 +331,15 @@ impl Menu {
     }
     pub fn open(&mut self, id: &str, return_id: &str) -> Option<MenuEvent> {
         let mut path = vec![];
-        let mut at = id.to_string();
+        let overflow = id == "@overflow";
+        if overflow && self.bar_overflow.is_empty() {
+            return None;
+        }
+        let mut at = if overflow {
+            String::new()
+        } else {
+            id.to_string()
+        };
         while !at.is_empty() {
             let n = *self.index.get(&at)?;
             let i = &self.items[n];
@@ -312,6 +349,11 @@ impl Menu {
             path.insert(0, at);
             at = i.parent.clone();
         }
+        self.overflow = if overflow {
+            self.bar_overflow.clone()
+        } else {
+            Vec::new()
+        };
         self.caller = return_id.into();
         self.path = path;
         for (n, child) in self.path.iter().enumerate() {
@@ -322,12 +364,12 @@ impl Menu {
             };
             self.focus.insert(parent, child.clone());
         }
-        self.context = id.is_empty();
+        self.context = id.is_empty() || overflow;
         self.opened = true;
         if let Some(root) = self.path.first() {
             self.bar = root.clone()
         }
-        if !id.is_empty() && self.child_ids(id).is_empty() {
+        if !id.is_empty() && !overflow && self.child_ids(id).is_empty() {
             return self.finish("activate", id);
         }
         self.reconcile();
@@ -342,6 +384,7 @@ impl Menu {
     }
     fn finish(&mut self, kind: &str, id: &str) -> Option<MenuEvent> {
         self.opened = false;
+        self.overflow.clear();
         self.path.clear();
         Some(self.event(kind, id))
     }
@@ -366,7 +409,7 @@ impl Menu {
         if !self.opened {
             return false;
         }
-        if (id == "@back" && self.back_allowed()) || self.usable(id, self.parent()) {
+        if (id == "@back" && self.back_allowed()) || self.popup_usable(id, self.parent()) {
             self.focus.insert(self.parent().into(), id.into());
             return true;
         }
@@ -384,7 +427,7 @@ impl Menu {
             ids.push("@back".into())
         }
         ids.extend(
-            self.child_ids(self.parent())
+            self.popup_ids(self.parent())
                 .into_iter()
                 .filter(|id| self.usable(id, self.parent())),
         );
@@ -414,7 +457,7 @@ impl Menu {
                 };
             }
             "right" => {
-                return if self.usable(&id, &p) && !self.child_ids(&id).is_empty() {
+                return if self.popup_usable(&id, &p) && !self.child_ids(&id).is_empty() {
                     self.enter(&id)
                 } else if !self.back_allowed() && !self.context {
                     self.switch_root(true)
@@ -426,7 +469,7 @@ impl Menu {
                 if id == "@back" {
                     return self.back();
                 }
-                if !self.usable(&id, &p) {
+                if !self.popup_usable(&id, &p) {
                     return None;
                 }
                 return if !self.child_ids(&id).is_empty() {
@@ -436,7 +479,7 @@ impl Menu {
                 };
             }
             "mnemonic" => {
-                for candidate in self.child_ids(&p) {
+                for candidate in self.popup_ids(&p) {
                     let i = &self.items[self.index[&candidate]];
                     if self.usable(&candidate, &p)
                         && !i.mnemonic.is_empty()
@@ -488,6 +531,13 @@ impl Menu {
         None
     }
     pub fn handle_bar(&mut self, action: &str, value: &str) -> Option<MenuEvent> {
+        if action == "overflow" {
+            return (!self.bar_overflow.is_empty()).then(|| MenuEvent {
+                kind: "open_request".into(),
+                id: "@overflow".into(),
+                return_id: String::new(),
+            });
+        }
         let ids = self
             .child_ids("")
             .into_iter()
@@ -546,7 +596,7 @@ impl Menu {
             });
         }
         rows.extend(
-            self.child_ids(self.parent())
+            self.popup_ids(self.parent())
                 .iter()
                 .map(|id| self.items[self.index[id]].clone()),
         );
@@ -663,68 +713,112 @@ impl Menu {
     }
     pub fn bar_layout(&mut self, width: usize) -> MenuBarLayout {
         let mut out = MenuBarLayout::default();
+        self.bar_overflow.clear();
         let width = width.min(65535);
-        if width < 3 {
+        if width == 0 {
             return out;
         }
-        let ids: Vec<_> = self
+        let items: Vec<_> = self
             .child_ids("")
             .into_iter()
-            .filter(|id| !self.items[self.index[id]].separator)
+            .filter_map(|id| {
+                let item = &self.items[self.index[&id]];
+                if item.separator {
+                    return None;
+                }
+                let text = clean(&label(item));
+                let width = cells(&text).max(1);
+                let focused = id == self.bar;
+                let role = if item.disabled {
+                    "menu.disabled"
+                } else if focused {
+                    "menu.selection"
+                } else {
+                    "menu.surface"
+                };
+                Some(MenuBarCell {
+                    id,
+                    text,
+                    role: role.into(),
+                    start: 0,
+                    width,
+                    focused,
+                })
+            })
             .collect();
-        if ids.is_empty() {
+        if items.is_empty() {
             return out;
         }
-        let target = ids.iter().position(|id| id == &self.bar).unwrap_or(0);
-        let size = |n: usize| (cells(&clean(&label(&self.items[self.index[&ids[n]]]))) + 2).min(24);
-        let mut first = target;
-        let mut used = size(target);
-        while first > 0 {
-            let previous = size(first - 1);
-            if used + previous > width - 2 {
+        let compact = items.iter().map(|item| item.width + 1).sum::<usize>() - 1;
+        let padded = compact + items.len() + 3 <= width;
+        let mut x = usize::from(padded);
+        let limit = if compact > width {
+            width.saturating_sub(2)
+        } else {
+            width
+        };
+        let mut items = items.into_iter();
+        while let Some(mut item) = items.next() {
+            if padded {
+                item.text = format!(" {} ", item.text);
+                item.width += 2;
+            }
+            if item.width > limit.saturating_sub(x) {
+                self.bar_overflow.push(item.id);
+                self.bar_overflow.extend(items.map(|hidden| hidden.id));
                 break;
             }
-            used += previous;
-            first -= 1;
+            item.start = x;
+            x += item.width + usize::from(!padded);
+            out.cells.push(item);
         }
-        let mut x = 1;
-        let mut last = first;
-        for (n, id) in ids.iter().enumerate().skip(first) {
-            if x >= width - 1 {
-                break;
-            }
-            let i = &self.items[self.index[id]];
-            let w = size(n).min(width - 1 - x);
-            let focused = i.id == self.bar;
-            let role = if i.disabled {
-                "menu.disabled"
-            } else if focused {
-                "menu.selection"
-            } else {
-                "menu.surface"
-            };
-            out.cells.push(MenuBarCell {
-                id: i.id.clone(),
-                text: cell_text(&format!(" {} ", label(i)), w),
-                role: role.into(),
-                start: x,
-                width: w,
-                focused,
-            });
-            x += w;
-            last = n + 1;
-        }
-        out.previous = first > 0;
-        out.next = last < ids.len();
+        out.next = !self.bar_overflow.is_empty();
         out
+    }
+    #[cfg(feature = "ratatui")]
+    pub(crate) fn bar_overflow_role(&self) -> &'static str {
+        if self.overflow_opened() || self.bar_overflow.contains(&self.bar) {
+            "menu.selection"
+        } else {
+            "menu.surface"
+        }
+    }
+    #[cfg(feature = "ratatui")]
+    pub(crate) fn bar_mnemonic_span(
+        &self,
+        id: &str,
+        span: &ComponentSpan,
+    ) -> Option<ComponentSpan> {
+        let item = &self.items[*self.index.get(id)?];
+        let padding = (span.width - cells(&clean(&label(item))).max(1)) / 2;
+        self.mnemonic_span(id, span, padding)
     }
     /// Anchor a bar-opened popup to its visible root cell. Context and nested
     /// context menus keep the source rectangle supplied by the host.
     pub fn popup_anchor(&mut self, bar: CellRect, source: CellRect) -> CellRect {
-        if self.context || !self.opened || bar.height == 0 {
+        if !self.opened || bar.height == 0 {
             return source;
         }
         let layout = self.bar_layout(bar.width);
+        if bar.width > 0
+            && (self.overflow_opened()
+                || (layout.next
+                    && !self.context
+                    && self
+                        .path
+                        .first()
+                        .is_some_and(|id| self.bar_overflow.contains(id))))
+        {
+            return CellRect {
+                x: bar.x.saturating_add(bar.width - 1),
+                y: bar.y,
+                width: 1,
+                height: 1,
+            };
+        }
+        if self.context {
+            return source;
+        }
         let Some(cell) = layout
             .cells
             .iter()
@@ -748,7 +842,7 @@ impl Menu {
             return self.handle_bar("previous", "");
         }
         if x + 1 == width && l.next {
-            return self.handle_bar("next", "");
+            return self.handle_bar("overflow", "");
         }
         for c in l.cells {
             if x >= c.start && x < c.start + c.width && self.usable(&c.id, "") {

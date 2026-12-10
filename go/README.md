@@ -24,7 +24,7 @@
 
 컴포넌트의 표시·내부 조작은 라이브러리, 실제 화면 조합·전역 키·영역 간 포커스·업무 연결은 앱 책임입니다. 예제는 필수 화면 템플릿이 아닙니다. [컴포넌트와 앱의 책임](../docs/component-boundary.md).
 
-제품 버전은 루트 `VERSION`의 **0.12.8**입니다. Go 모듈은 하위 디렉터리 태그 `go/v0.12.8`으로 배포합니다. [릴리스 안내](../docs/release-0.12.8.md).
+제품 버전은 루트 `VERSION`의 **0.12.9**입니다. Go 모듈은 하위 디렉터리 태그 `go/v0.12.9`으로 배포합니다. [릴리스 안내](../docs/release-0.12.9.md).
 
 Go 모듈과 모든 Go 구현은 이 디렉터리에 있습니다. 모듈 경로는 `github.com/leechis7/tuivory/go`, 패키지 이름은 `tuivory`이며 한 번만 import합니다.
 
@@ -36,10 +36,10 @@ if err != nil { return err }
 theme.Form(form)
 ```
 
-현재 버전은 `v0.12.8`이며 Go 하위 모듈 태그는 `go/v0.12.8`입니다. 첫 배포 태그 `go/v0.0.1`도 보존합니다.
+현재 버전은 `v0.12.9`이며 Go 하위 모듈 태그는 `go/v0.12.9`입니다. 첫 배포 태그 `go/v0.0.1`도 보존합니다.
 
 ```sh
-go get github.com/leechis7/tuivory/go@v0.12.8
+go get github.com/leechis7/tuivory/go@v0.12.9
 ```
 
 저장소 루트에서:
@@ -71,7 +71,7 @@ TVR-7 0.9.2 보완: 표의 스타일 재칠에서 두 칸 문자를 보존하고
 
 [오버레이 그리기 API](../docs/overlay-drawing.md): 팝업·카드·그림자의 한글·CJK·이모지 경계와 Show 이후 출력 검사.
 
-Go 메뉴는 계층 탐색, 명령 단축키, 비활성 항목 입력 차단과 호출 위치 복귀를 제공합니다. 0.12.8부터 메뉴 전용 바탕·선택·비활성 색상, 한글 `파일(F)`·영문 <u>F</u>ile 표기, 포커스와 독립적인 이중선 선택을 제공합니다. 사용자 팔레트에는 `MenuPalette`로 메뉴 색상을 추가하고, 팝업에는 `view.PopupBorder = tuivory.MenuBorderDouble`을 지정할 수 있습니다. [메뉴 API와 한영 예제](../docs/menus.md)
+Go 메뉴는 계층 탐색, 명령 단축키, 비활성 항목 입력 차단과 호출 위치 복귀를 제공합니다. 0.12.8부터 메뉴 전용 바탕·선택·비활성 색상, 한글 `파일(F)`·영문 <u>F</u>ile 표기, 포커스와 독립적인 이중선 선택을 제공합니다. 사용자 팔레트에는 `MenuPalette`로 메뉴 색상을 추가하고, 0.12.8에서는 `view.PopupBorder = tuivory.MenuBorderDouble`을 지정할 수 있습니다. 미배포 소스는 이중선을 기본으로 제공하며 `tuivory.MenuBorderSingle`로 단일선을 선택합니다. [메뉴 API와 한영 예제](../docs/menus.md)
 
 0.5.0의 TextOnSurface / Styles::text_on_surface 및 ControlStyleOnSurface / Styles::control_on_surface로 평문을 실제 바탕에 연결하고 대비를 보정합니다. 원본 토큰과 raw 스타일은 유지하며 명시적 상태/사용자 배경은 보존합니다. [한영 표면 디자인 가이드](../design/surfaces.md).
 

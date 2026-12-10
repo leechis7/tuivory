@@ -100,7 +100,7 @@ impl Widget for MenuBarWidget<'_> {
                 role: c.role,
                 focused: c.focused,
             };
-            let mnemonic = self.model.mnemonic_span(&c.id, &span, 1);
+            let mnemonic = self.model.bar_mnemonic_span(&c.id, &span);
             line.spans.push(span);
             line.spans.extend(mnemonic);
         }
@@ -109,7 +109,7 @@ impl Widget for MenuBarWidget<'_> {
                 start: usize::from(area.width - 1),
                 width: 1,
                 text: ">".into(),
-                role: "menu.surface".into(),
+                role: self.model.bar_overflow_role().into(),
                 focused: false,
             });
         }
@@ -139,7 +139,8 @@ pub struct MenuPopupWidget<'a> {
     pub padding: u16,
 }
 impl<'a> MenuPopupWidget<'a> {
-    /// Create a single-border popup with one cell of padding and Unicode drawing.
+    /// Create a menu popup with one cell of padding and Unicode drawing.
+    /// The model defaults to a double border.
     #[allow(deprecated)] // Initialize the source-compatible, ignored legacy field only here.
     pub fn new(model: &'a mut Menu, styles: &'a Styles, title: &'a str) -> Self {
         Self {

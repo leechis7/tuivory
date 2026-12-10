@@ -4032,12 +4032,13 @@ TuiResult tui_picker_draw(TuiSearchPicker *p, TuiCanvas *c, TuiRect r,
 #define MENU_NONE (-1)
 #define MENU_BACK (-2)
 #define MENU_SEPARATOR (-3)
+#define MENU_OVERFLOW (-4)
 struct TuiMenu {
   TuiList *storage;
   TuiMenuItem *items;
   int *parents, *focus, *tops;
   size_t count;
-  int path[32], depth, opened, context, bar, bar_first, width;
+  int path[32], depth, opened, context, bar, bar_overflow, overflow, width;
   const char *caller, *back_label, *empty_label;
   TuiMenuRow *rows;
   size_t row_count;
@@ -4063,7 +4064,8 @@ static int menu_index(const TuiMenu *m, const char *id) {
   return MENU_NONE;
 }
 static const char *menu_id(const TuiMenu *m, int i) {
-  return i == MENU_BACK                   ? "@back"
+  return i == MENU_OVERFLOW ? "@overflow"
+         : i == MENU_BACK                   ? "@back"
          : i >= 0 && (size_t)i < m->count ? m->items[i].id
                                           : "";
 }
@@ -4076,6 +4078,12 @@ static int menu_back_allowed(const TuiMenu *m) {
 static int menu_usable(const TuiMenu *m, int i, int parent) {
   return i >= 0 && (size_t)i < m->count && m->parents[i] == parent &&
          !m->items[i].disabled && !m->items[i].separator;
+}
+static int menu_popup_contains(const TuiMenu *m, int i, int parent) {
+  return parent != MENU_NONE || m->overflow < 0 || i >= m->overflow;
+}
+static int menu_popup_usable(const TuiMenu *m, int i, int parent) {
+  return menu_usable(m, i, parent) && menu_popup_contains(m, i, parent);
 }
 static int menu_children(const TuiMenu *m, int parent) {
   int count = 0;
@@ -4094,8 +4102,10 @@ static void menu_reconcile(TuiMenu *m) {
   int p = menu_parent(m), id = m->focus[p + 1];
   if (id == MENU_BACK && menu_back_allowed(m))
     return;
-  if (!menu_usable(m, id, p)) {
-    id = menu_first(m, p);
+  if (!menu_popup_usable(m, id, p)) {
+    id = MENU_NONE;
+    for (size_t i = 0; i < m->count; i++)
+      if (menu_popup_usable(m, (int)i, p)) { id = (int)i; break; }
     m->focus[p + 1] = id == MENU_NONE && menu_back_allowed(m) ? MENU_BACK : id;
   }
 }
@@ -4218,6 +4228,7 @@ TuiMenu *tui_menu_new(const TuiMenuItem *items, size_t count) {
     if (m->items[i].separator && menu_children(m, (int)i))
       goto bad;
   }
+  m->bar_overflow = m->overflow = MENU_NONE;
   m->bar = menu_first(m, MENU_NONE);
   free(plain);
   return m;
@@ -4231,6 +4242,7 @@ const TuiMenuItem *tui_menu_items(const TuiMenu *m, size_t *count) {
     *count = m ? m->count : 0;
   return m ? m->items : NULL;
 }
+int tui_menu_overflow_opened(const TuiMenu *m) { return m && m->overflow >= 0; }
 int tui_menu_opened(const TuiMenu *m) { return m ? m->opened : 0; }
 const char *tui_menu_focused(const TuiMenu *m) {
   return m ? menu_id(m, m->focus[menu_parent(m) + 1]) : "";
@@ -4290,7 +4302,7 @@ TuiMenuEvent tui_menu_set_items(TuiMenu *m, const TuiMenuItem *items,
                                 size_t count) {
   TuiMenu *next;
   TuiMenu old;
-  int invalid = 0;
+  int invalid;
   if (!m)
     return menu_event(NULL, "", MENU_NONE, 0, TUI_INVALID);
   next = tui_menu_new(items, count);
@@ -4307,7 +4319,7 @@ TuiMenuEvent tui_menu_set_items(TuiMenu *m, const TuiMenuItem *items,
   }
   next->opened = m->opened;
   next->context = m->context;
-  next->bar_first = m->bar_first;
+  invalid = m->overflow >= 0;
   next->bar = menu_index(next, menu_id(m, m->bar));
   if (!menu_usable(next, next->bar, MENU_NONE))
     next->bar = menu_first(next, MENU_NONE);
@@ -4342,17 +4354,21 @@ TuiMenuEvent tui_menu_set_items(TuiMenu *m, const TuiMenuItem *items,
 }
 static TuiMenuEvent menu_finish(TuiMenu *m, const char *kind, int id) {
   m->opened = 0;
+  m->overflow = MENU_NONE;
   m->depth = 0;
   menu_rows_clear(m);
   return menu_event(m, kind, id, 1, TUI_OK);
 }
 TuiMenuEvent tui_menu_open(TuiMenu *m, const char *id, const char *caller) {
-  int path[32], depth = 0, at;
+  int path[32], depth = 0, at, overflow;
   char *owned;
   if (!m || !id || tui_cells(nn(caller)) < 0)
     return menu_event(m, "", MENU_NONE, 0, TUI_INVALID);
-  at = *id ? menu_index(m, id) : MENU_NONE;
-  if (*id && at < 0)
+  overflow = strcmp(id, "@overflow") == 0;
+  if (overflow && m->bar_overflow < 0)
+    return menu_event(m, "", MENU_NONE, 0, TUI_OK);
+  at = *id && !overflow ? menu_index(m, id) : MENU_NONE;
+  if (*id && !overflow && at < 0)
     return menu_event(m, "", MENU_NONE, 0, TUI_OK);
   while (at >= 0) {
     if (m->items[at].disabled || m->items[at].separator)
@@ -4373,11 +4389,12 @@ TuiMenuEvent tui_menu_open(TuiMenu *m, const char *id, const char *caller) {
   for (int n = 0; n < depth; n++)
     m->focus[(n ? m->path[n - 1] : MENU_NONE) + 1] = m->path[n];
   menu_rows_clear(m);
-  m->context = !*id;
+  m->overflow = overflow ? m->bar_overflow : MENU_NONE;
+  m->context = !*id || overflow;
   m->opened = 1;
   if (depth)
     m->bar = m->path[0];
-  at = *id ? menu_index(m, id) : MENU_NONE;
+  at = overflow ? MENU_OVERFLOW : *id ? menu_index(m, id) : MENU_NONE;
   if (at >= 0 && !menu_children(m, at))
     return menu_finish(m, "activate", at);
   menu_reconcile(m);
@@ -4402,7 +4419,7 @@ int tui_menu_focus(TuiMenu *m, const char *id) {
     return 0;
   n = menu_index(m, id);
   if ((n == MENU_BACK && menu_back_allowed(m)) ||
-      menu_usable(m, n, menu_parent(m))) {
+      menu_popup_usable(m, n, menu_parent(m))) {
     m->focus[menu_parent(m) + 1] = n;
     return 1;
   }
@@ -4463,7 +4480,7 @@ TuiMenuEvent tui_menu_handle(TuiMenu *m, const char *action, const char *value,
            : m->context         ? menu_event(m, "", MENU_NONE, 0, TUI_OK)
                                 : menu_switch_root(m, 0);
   if (!strcmp(action, "right")) {
-    if (menu_usable(m, id, p) && menu_children(m, id))
+    if (menu_popup_usable(m, id, p) && menu_children(m, id))
       return menu_enter(m, id);
     return !menu_back_allowed(m) && !m->context
                ? menu_switch_root(m, 1)
@@ -4472,7 +4489,7 @@ TuiMenuEvent tui_menu_handle(TuiMenu *m, const char *action, const char *value,
   if (!strcmp(action, "activate")) {
     if (id == MENU_BACK)
       return tui_menu_back(m);
-    if (!menu_usable(m, id, p))
+    if (!menu_popup_usable(m, id, p))
       return menu_event(m, "", MENU_NONE, 0, TUI_OK);
     return menu_children(m, id) ? menu_enter(m, id)
                                 : menu_finish(m, "activate", id);
@@ -4481,7 +4498,7 @@ TuiMenuEvent tui_menu_handle(TuiMenu *m, const char *action, const char *value,
     if (!menu_mnemonic(value))
       return menu_event(m, "", MENU_NONE, 0, TUI_OK);
     for (size_t i = 0; i < m->count; i++)
-      if (menu_usable(m, (int)i, p) && *m->items[i].mnemonic &&
+      if (menu_popup_usable(m, (int)i, p) && *m->items[i].mnemonic &&
           menu_lower(m->items[i].mnemonic[0]) == menu_lower(value[0])) {
         m->focus[p + 1] = (int)i;
         return tui_menu_handle(m, "activate", "", height);
@@ -4494,7 +4511,7 @@ TuiMenuEvent tui_menu_handle(TuiMenu *m, const char *action, const char *value,
   if (menu_back_allowed(m))
     ids[count++] = MENU_BACK;
   for (size_t i = 0; i < m->count; i++)
-    if (menu_usable(m, (int)i, p))
+    if (menu_popup_usable(m, (int)i, p))
       ids[count++] = (int)i;
   if (!count) {
     free(ids);
@@ -4530,6 +4547,9 @@ TuiMenuEvent tui_menu_handle_bar(TuiMenu *m, const char *action,
   size_t count = 0, at = 0;
   if (!m || !action)
     return menu_event(m, "", MENU_NONE, 0, TUI_INVALID);
+  if (!strcmp(action, "overflow"))
+    return m->bar_overflow >= 0 ? menu_event(m, "open_request", MENU_OVERFLOW, 0, TUI_OK)
+                                : menu_event(m, "", MENU_NONE, 0, TUI_OK);
   ids = malloc((m->count ? m->count : 1) * sizeof(*ids));
   if (!ids)
     return menu_event(m, "", MENU_NONE, 0, TUI_NOMEM);
@@ -4654,7 +4674,7 @@ static TuiResult menu_row_ids(const TuiMenu *m, int **out, size_t *count) {
     ids[n++] = MENU_SEPARATOR;
   }
   for (size_t i = 0; i < m->count; i++)
-    if (m->parents[i] == menu_parent(m))
+    if (m->parents[i] == menu_parent(m) && menu_popup_contains(m, (int)i, menu_parent(m)))
       ids[n++] = (int)i;
   *out = ids;
   *count = n;
@@ -4905,7 +4925,7 @@ TuiResult tui_menu_draw_popup(TuiMenu *m, TuiCanvas *c, TuiRect r,
                               const char *title, int padding, int ascii,
                               TuiRect *content) {
   return tui_menu_draw_popup_with_border(m, c, r, title, padding, ascii,
-                                         TUI_MENU_BORDER_SINGLE, content);
+                                         TUI_MENU_BORDER_DOUBLE, content);
 }
 TuiResult tui_menu_draw_popup_with_border(TuiMenu *m, TuiCanvas *c, TuiRect r,
                                           const char *title, int padding,
@@ -4940,107 +4960,77 @@ TuiResult tui_menu_draw_popup_with_border(TuiMenu *m, TuiCanvas *c, TuiRect r,
   return tui_menu_draw(m, c, *content, ascii);
 }
 TuiResult tui_menu_bar_layout(TuiMenu *m, int width, TuiMenuBarLayout *out) {
-  int *ids = NULL, *sizes = NULL;
-  size_t n = 0;
-  int target = 0, last, x = 1, total;
-  TuiResult result = TUI_OK;
+  int compact = -1, padded, x, limit;
   if (!m || !out)
     return TUI_INVALID;
   menu_bar_clear(m);
+  m->bar_overflow = MENU_NONE;
   *out = (TuiMenuBarLayout){0};
   width = max(0, min(65535, width));
-  if (width < 3)
+  if (!width || !m->count)
     return TUI_OK;
-  ids = malloc((m->count ? m->count : 1) * sizeof(*ids));
-  sizes = malloc((m->count ? m->count : 1) * sizeof(*sizes));
-  if (!ids || !sizes)
-    goto nomem;
-  for (size_t i = 0; i < m->count; i++)
-    if (m->parents[i] == MENU_NONE && !m->items[i].separator) {
-      char *label = menu_label(&m->items[i]);
-      if (!label)
-        goto nomem;
-      ids[n] = (int)i;
-      sizes[n] = min(24, tui_cells(label) + 2);
-      free(label);
-      if ((int)i == m->bar)
-        target = (int)n;
-      n++;
-    }
-  if (!n) {
-    free(ids);
-    free(sizes);
-    return TUI_OK;
-  }
-  m->bar_first = min(m->bar_first, target);
-  while (m->bar_first < target) {
-    total = 0;
-    for (int j = m->bar_first; j <= target; j++)
-      total += sizes[j];
-    if (total <= width - 2)
-      break;
-    m->bar_first++;
-  }
-  while (m->bar_first > 0) {
-    total = 0;
-    for (int j = m->bar_first - 1; j <= target; j++)
-      total += sizes[j];
-    if (total > width - 2)
-      break;
-    m->bar_first--;
-  }
-  last = m->bar_first;
-  for (int j = m->bar_first; j < (int)n && x < width - 1; j++) {
-    const TuiMenuItem *i = &m->items[ids[j]];
-    int w = min(sizes[j], width - 1 - x), current = ids[j] == m->bar;
-    const char *role = i->disabled ? "menu.disabled"
-                       : current   ? "menu.selection"
-                                   : "menu.surface";
-    Buffer text = {0};
-    char *label = menu_label(i), *clipped;
-    TuiMenuBarCell *next;
+  m->bar_cells = calloc(m->count, sizeof(*m->bar_cells));
+  if (!m->bar_cells)
+    return TUI_NOMEM;
+  for (size_t n = 0; n < m->count; n++) {
+    const TuiMenuItem *item = &m->items[n];
+    if (m->parents[n] != MENU_NONE || item->separator)
+      continue;
+    char *raw = menu_label(item);
+    if (!raw)
+      goto nomem;
+    int w = max(1, tui_cells(raw)), focused = (int)n == m->bar;
+    char *label = tui_clip(raw, w, 0);
+    free(raw);
     if (!label)
       goto nomem;
-    append(&text, " ");
-    append(&text, label);
-    append(&text, " ");
-    free(label);
-    if (text.failed) {
-      free(text.s);
-      goto nomem;
+    const char *role = item->disabled ? "menu.disabled" : focused ? "menu.selection" : "menu.surface";
+    m->bar_cells[m->bar_count++] = (TuiMenuBarCell){item->id, label, role, 0, w, focused};
+    compact += w + 1;
+  }
+  padded = compact + (int)m->bar_count + 3 <= width;
+  x = padded ? 1 : 0;
+  limit = compact > width ? width - 2 : width;
+  for (size_t i = 0; i < m->bar_count; i++) {
+    TuiMenuBarCell *cell = &m->bar_cells[i];
+    if (padded) {
+      Buffer text = {0};
+      append(&text, " ");
+      append(&text, cell->text);
+      append(&text, " ");
+      if (text.failed) { free(text.s); goto nomem; }
+      free((void *)cell->text);
+      cell->text = text.s;
+      cell->width += 2;
     }
-    clipped = tui_clip(text.s, w, 1);
-    free(text.s);
-    if (!clipped)
-      goto nomem;
-    next = realloc(m->bar_cells, (m->bar_count + 1) * sizeof(*next));
-    if (!next) {
-      free(clipped);
-      goto nomem;
+    if (cell->width > limit - x) {
+      m->bar_overflow = menu_index(m, cell->id);
+      for (size_t j = i; j < m->bar_count; j++) free((void *)m->bar_cells[j].text);
+      m->bar_count = i;
+      break;
     }
-    m->bar_cells = next;
-    m->bar_cells[m->bar_count++] =
-        (TuiMenuBarCell){i->id, clipped, role, x, w, current};
-    x += w;
-    last = j + 1;
+    cell->start = x;
+    x += cell->width + !padded;
   }
   out->cells = m->bar_cells;
   out->count = m->bar_count;
-  out->previous = m->bar_first > 0;
-  out->next = last < (int)n;
-  free(ids);
-  free(sizes);
-  return result;
+  out->next = m->bar_overflow >= 0;
+  return TUI_OK;
 nomem:
-  free(ids);
-  free(sizes);
   menu_bar_clear(m);
   return TUI_NOMEM;
 }
 TuiRect tui_menu_popup_anchor(TuiMenu *m, TuiRect bar, TuiRect source) {
   TuiMenuBarLayout layout;
-  if (!m || !m->opened || m->context || !m->depth || bar.height <= 0 ||
+  if (!m || !m->opened || bar.height <= 0 ||
       tui_menu_bar_layout(m, bar.width, &layout) != TUI_OK)
+    return source;
+  if (bar.width > 0 && (m->overflow >= 0 ||
+      (layout.next && !m->context && m->depth && m->path[0] >= m->bar_overflow))) {
+    int start = bar.width - 1;
+    return (TuiRect){min(bar.x, INT_MAX - start) + start, bar.y, 1, 1};
+  }
+  if (m->context || !m->depth)
     return source;
   const char *root = menu_id(m, m->path[0]);
   for (size_t i = 0; i < layout.count; i++) {
@@ -5063,7 +5053,7 @@ TuiMenuEvent tui_menu_bar_click(TuiMenu *m, int x, int width) {
   if (x == 0 && l.previous)
     return tui_menu_handle_bar(m, "previous", "");
   if (x + 1 == width && l.next)
-    return tui_menu_handle_bar(m, "next", "");
+    return tui_menu_handle_bar(m, "overflow", "");
   for (size_t i = 0; i < l.count; i++)
     if (x >= l.cells[i].start && x < l.cells[i].start + l.cells[i].width) {
       int id = menu_index(m, l.cells[i].id);
@@ -5095,8 +5085,14 @@ TuiResult tui_menu_draw_bar(TuiMenu *m, TuiCanvas *c, TuiRect r) {
       return result;
     int id = menu_index(m, cell->id);
     if (id >= 0) {
-      result = menu_draw_mnemonic(&m->items[id], c, r.x + cell->start, r.y,
-                                  cell->role, cell->text, 1);
+      const TuiMenuItem *item = &m->items[id];
+      char *label = menu_label(item);
+      if (!label)
+        return TUI_NOMEM;
+      int padding = (cell->width - max(1, tui_cells(label))) / 2;
+      free(label);
+      result = menu_draw_mnemonic(item, c, r.x + cell->start, r.y,
+                                  cell->role, cell->text, padding);
       if (result != TUI_OK)
         return result;
     }
@@ -5104,7 +5100,8 @@ TuiResult tui_menu_draw_bar(TuiMenu *m, TuiCanvas *c, TuiRect r) {
   if (l.previous)
     tui_canvas_write(c, r.x, r.y, "<", "menu.surface", 0, 1);
   if (l.next)
-    tui_canvas_write(c, r.x + r.width - 1, r.y, ">", "menu.surface", 0, 1);
+    tui_canvas_write(c, r.x + r.width - 1, r.y, ">",
+                     m->overflow >= 0 || m->bar >= m->bar_overflow ? "menu.selection" : "menu.surface", 0, 1);
   return TUI_OK;
 }
 TuiRect tui_menu_placement(TuiRect anchor, TuiRect viewport, int width,

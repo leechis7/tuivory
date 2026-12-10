@@ -239,8 +239,7 @@ def check(language,command,lang,theme,colors,ascii,demo="tree"):
             pattern='\\s*'.join(re.escape(ch)for ch in title if ch!=' ')
             top=next(y for y,row in enumerate(rows)if re.search(pattern,row))
             match=re.search(pattern,rows[top])
-            corners = ('+', '+', '+', '|') if ascii else (
-                ('╔', '╗', '╚', '║') if demo == 'context-menu' else ('┌', '┐', '└', '│'))
+            corners = ('+', '+', '+', '|') if ascii else ('╔', '╗', '╚', '║')
             left = rows[top].rfind(corners[0], 0, match.start())
             right = rows[top].find(corners[1], match.end())
             assert 1<=left<right<79,(language,'popup columns',rows[top])
