@@ -2164,7 +2164,8 @@ public final class Tuivory {
     private List<MenuRow> hits = List.of();
     private boolean opened, context;
     private String caller = "", bar = "";
-    private int barFirst, width;
+    private int width;
+    private List<String> barOverflow = List.of(), overflow = List.of();
     public String backLabel = "Back", emptyLabel = "(empty)";
     public Menu(List<MenuItem> items) {
       setItems(items);
@@ -2236,6 +2237,8 @@ public final class Tuivory {
       hits = List.of();
       if (!usable(bar, ""))
         bar = first("");
+      barOverflow = List.of();
+      if (!overflow.isEmpty()) return close();
       for (int n = 0; n < path.size(); n++)
         if (!usable(path.get(n), n > 0 ? path.get(n - 1) : "") || childIds(path.get(n)).isEmpty())
           return close();
@@ -2269,6 +2272,12 @@ public final class Tuivory {
     private String parent() {
       return path.isEmpty() ? "" : path.get(path.size() - 1);
     }
+    private List<String> popupIds(String parent) {
+      return parent.isEmpty() && !overflow.isEmpty() ? overflow : childIds(parent);
+    }
+    private boolean popupUsable(String id, String parent) {
+      return usable(id, parent) && (!parent.isEmpty() || overflow.isEmpty() || overflow.contains(id));
+    }
     private boolean usable(String id, String p) {
       var i = index.get(id);
       return i != null && i.parent.equals(p) && !i.disabled && !i.separator;
@@ -2286,8 +2295,8 @@ public final class Tuivory {
       String p = parent(), id = focusedId();
       if (id.equals("@back") && backAllowed())
         return;
-      if (!usable(id, p)) {
-        String first = first(p);
+      if (!popupUsable(id, p)) {
+        String first = popupIds(p).stream().filter(entry -> usable(entry, p)).findFirst().orElse("");
         focusMap.put(p, first.isEmpty() && backAllowed() ? "@back" : first);
       }
     }
@@ -2301,13 +2310,17 @@ public final class Tuivory {
     }
     private MenuEvent finish(String kind, String id) {
       opened = false;
+      overflow = List.of();
       path.clear();
       hits = List.of();
       return event(kind, id);
     }
+    public boolean overflowOpened() { return !overflow.isEmpty(); }
     public MenuEvent open(String id, String returnId) {
       var next = new ArrayList<String>();
-      String at = id;
+      boolean openingOverflow = id.equals("@overflow");
+      if (openingOverflow && barOverflow.isEmpty()) return new MenuEvent();
+      String at = openingOverflow ? "" : id;
       while (!at.isEmpty()) {
         var i = index.get(at);
         if (i == null || i.disabled || i.separator)
@@ -2315,16 +2328,17 @@ public final class Tuivory {
         next.add(0, at);
         at = i.parent;
       }
+      overflow = openingOverflow ? barOverflow : List.of();
       caller = returnId;
       path.clear();
       path.addAll(next);
       hits = List.of();
       for (int n = 0; n < path.size(); n++) focusMap.put(n > 0 ? path.get(n - 1) : "", path.get(n));
-      context = id.isEmpty();
+      context = id.isEmpty() || openingOverflow;
       opened = true;
       if (!path.isEmpty())
         bar = path.get(0);
-      if (!id.isEmpty() && childIds(id).isEmpty())
+      if (!id.isEmpty() && !openingOverflow && childIds(id).isEmpty())
         return finish("activate", id);
       reconcile();
       return event("open", id);
@@ -2344,7 +2358,7 @@ public final class Tuivory {
     public boolean focus(String id) {
       if (!opened)
         return false;
-      if (id.equals("@back") && backAllowed() || usable(id, parent())) {
+      if (id.equals("@back") && backAllowed() || popupUsable(id, parent())) {
         focusMap.put(parent(), id);
         return true;
       }
@@ -2385,21 +2399,21 @@ public final class Tuivory {
       if (action.equals("left"))
         return backAllowed() ? back() : context ? new MenuEvent() : switchRoot(false);
       if (action.equals("right")) {
-        if (usable(id, p) && !childIds(id).isEmpty())
+        if (popupUsable(id, p) && !childIds(id).isEmpty())
           return enter(id);
         return !backAllowed() && !context ? switchRoot(true) : new MenuEvent();
       }
       if (action.equals("activate")) {
         if (id.equals("@back"))
           return back();
-        if (!usable(id, p))
+        if (!popupUsable(id, p))
           return new MenuEvent();
         return childIds(id).isEmpty() ? finish("activate", id) : enter(id);
       }
       if (action.equals("mnemonic")) {
         if (!mnemonic(value))
           return new MenuEvent();
-        for (String candidate : childIds(p)) {
+        for (String candidate : popupIds(p)) {
           var i = index.get(candidate);
           if (usable(candidate, p) && !i.mnemonic.isEmpty() && i.mnemonic.equalsIgnoreCase(value)) {
             focusMap.put(p, candidate);
@@ -2411,7 +2425,7 @@ public final class Tuivory {
       var ids = new ArrayList<String>();
       if (backAllowed())
         ids.add("@back");
-      for (String candidate : childIds(p))
+      for (String candidate : popupIds(p))
         if (usable(candidate, p))
           ids.add(candidate);
       if (ids.isEmpty())
@@ -2432,6 +2446,8 @@ public final class Tuivory {
       return event("focus", ids.get(at));
     }
     public MenuEvent handleBar(String action, String value) {
+      if (action.equals("overflow"))
+        return barOverflow.isEmpty() ? new MenuEvent() : new MenuEvent("open_request", "@overflow", "");
       var ids = new ArrayList<String>();
       for (String id : childIds(""))
         if (usable(id, ""))
@@ -2510,7 +2526,7 @@ public final class Tuivory {
         separator.separator = true;
         out.add(separator);
       }
-      for (String id : childIds(parent())) out.add(index.get(id));
+      for (String id : popupIds(parent())) out.add(index.get(id));
       return out;
     }
     public int[] contentSize() {
@@ -2595,7 +2611,7 @@ public final class Tuivory {
     }
     /** Paint a host-positioned popup and return the content rectangle for hits. */
     public Rect drawPopup(Canvas c, Rect r, String title, int padding, boolean ascii) {
-      return drawPopup(c, r, title, padding, ascii, MenuBorder.SINGLE);
+      return drawPopup(c, r, title, padding, ascii, MenuBorder.DOUBLE);
     }
     public Rect drawPopup(Canvas c, Rect r, String title, int padding, boolean ascii,
         MenuBorder border) {
@@ -2613,45 +2629,47 @@ public final class Tuivory {
     }
     public MenuBarLayout barLayout(int width) {
       width = Math.max(0, Math.min(65535, width));
-      if (width < 3)
-        return new MenuBarLayout(List.of(), false, false);
-      var ids = new ArrayList<String>();
-      for (String id : childIds(""))
-        if (!index.get(id).separator)
-          ids.add(id);
-      if (ids.isEmpty())
-        return new MenuBarLayout(List.of(), false, false);
-      int target = Math.max(0, ids.indexOf(bar));
-      barFirst = Math.min(barFirst, target);
-      int[] sizes = new int[ids.size()];
-      for (int n = 0; n < ids.size(); n++)
-        sizes[n] = Math.min(24, cells(label(index.get(ids.get(n)))) + 2);
-      while (barFirst < target && sum(sizes, barFirst, target) > width - 2) barFirst++;
-      while (barFirst > 0 && sum(sizes, barFirst - 1, target) <= width - 2) barFirst--;
-      int x = 1, last = barFirst;
-      var out = new ArrayList<MenuBarCell>();
-      for (int n = barFirst; n < ids.size(); n++) {
-        if (x >= width - 1)
-          break;
-        var i = index.get(ids.get(n));
-        int w = Math.min(sizes[n], width - 1 - x);
-        boolean current = i.id.equals(bar);
-        String role = i.disabled ? "menu.disabled" : current ? "menu.selection" : "menu.surface";
-        out.add(new MenuBarCell(i.id, clip(" " + label(i) + " ", w, true), role, x, w, current));
-        x += w;
-        last = n + 1;
+      barOverflow = List.of();
+      if (width == 0) return new MenuBarLayout(List.of(), false, false);
+      var items = new ArrayList<MenuBarCell>();
+      int compact = -1;
+      for (String id : childIds("")) {
+        var item = index.get(id);
+        if (item.separator) continue;
+        String text = clean(label(item));
+        int w = Math.max(1, cells(text));
+        boolean focused = id.equals(bar);
+        String role = item.disabled ? "menu.disabled" : focused ? "menu.selection" : "menu.surface";
+        items.add(new MenuBarCell(id, text, role, 0, w, focused));
+        compact += w + 1;
       }
-      return new MenuBarLayout(List.copyOf(out), barFirst > 0, last < ids.size());
-    }
-    private static int sum(int[] values, int a, int b) {
-      int sum = 0;
-      for (int n = a; n <= b; n++) sum += values[n];
-      return sum;
+      boolean padded = compact + items.size() + 3 <= width;
+      int x = padded ? 1 : 0;
+      int limit = compact > width ? width - 2 : width;
+      var cells = new ArrayList<MenuBarCell>();
+      for (int n = 0; n < items.size(); n++) {
+        var item = items.get(n);
+        int w = item.width() + (padded ? 2 : 0);
+        if (x + w > limit) {
+          barOverflow = items.subList(n, items.size()).stream().map(MenuBarCell::id).toList();
+          break;
+        }
+        String text = padded ? " " + item.text() + " " : item.text();
+        cells.add(new MenuBarCell(item.id(), text, item.role(), x, w, item.focused()));
+        x += w + (padded ? 0 : 1);
+      }
+      return new MenuBarLayout(List.copyOf(cells), false, !barOverflow.isEmpty());
     }
     public Rect popupAnchor(Rect bar, Rect source) {
-      if (!opened || context || path.isEmpty() || bar.height() <= 0)
-        return source;
-      for (var cell : barLayout(bar.width()).cells())
+      if (!opened || bar.height() <= 0) return source;
+      var layout = barLayout(bar.width());
+      if (bar.width() > 0 && (overflowOpened() ||
+          (layout.next() && !context && !path.isEmpty() && barOverflow.contains(path.get(0))))) {
+        int start = bar.width() - 1;
+        return new Rect(Math.min(bar.x(), Integer.MAX_VALUE - start) + start, bar.y(), 1, 1);
+      }
+      if (context || path.isEmpty()) return source;
+      for (var cell : layout.cells())
         if (cell.id().equals(path.get(0))) {
           int x = Math.min(bar.x(), Integer.MAX_VALUE - cell.start()) + cell.start();
           return new Rect(x, bar.y(), cell.width(), 1);
@@ -2665,7 +2683,7 @@ public final class Tuivory {
       if (x == 0 && l.previous())
         return handleBar("previous", "");
       if (x + 1 == width && l.next())
-        return handleBar("next", "");
+        return handleBar("overflow", "");
       for (var c : l.cells())
         if (x >= c.start() && x < c.start() + c.width() && usable(c.id(), "")) {
           bar = c.id();
@@ -2681,12 +2699,15 @@ public final class Tuivory {
       for (var cell : l.cells()) {
         c.fill(new Rect(r.x() + cell.start(), r.y(), cell.width(), 1), cell.role());
         c.write(r.x() + cell.start(), r.y(), cell.text(), cell.role(), false, cell.width());
-        drawMnemonic(c, r.x() + cell.start(), r.y(), index.get(cell.id()), cell.role(), cell.text(), 1);
+        var item = index.get(cell.id());
+        int padding = (cell.width() - Math.max(1, cells(label(item)))) / 2;
+        drawMnemonic(c, r.x() + cell.start(), r.y(), item, cell.role(), cell.text(), padding);
       }
       if (l.previous())
         c.write(r.x(), r.y(), "<", "menu.surface", false, 1);
       if (l.next())
-        c.write(r.x() + r.width() - 1, r.y(), ">", "menu.surface", false, 1);
+        c.write(r.x() + r.width() - 1, r.y(), ">",
+            overflowOpened() || barOverflow.contains(bar) ? "menu.selection" : "menu.surface", false, 1);
     }
   }
   public static Rect menuPlacement(Rect anchor, Rect viewport, int width, int height) {

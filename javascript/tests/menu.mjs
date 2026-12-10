@@ -163,10 +163,12 @@ for (const theme of ["dark", "light", "blackwhite"])
         for (const width of [14, 70]) {
           demo.draw(c, ui.rect(area.x, area.y, width, area.height), ascii);
           const active = menu.barLayout(width).cells.find(cell => cell.focused);
-          assert.equal(demo.popup.x, Math.min(area.x + active.start, area.x + width - demo.popup.width));
+          assert.equal(demo.popup.x, Math.min(area.x + (active?.start ?? width - 1), area.x + width - demo.popup.width));
         }
         assert.deepEqual(menu.path, ["edit"]);
         menu.open("file", "editor");
+        menu.drawPopup(c, ui.rect(1, 2, 24, 9), "", 1, ascii);
+        assert.equal(c.data[2][1].text, ascii ? "+" : "╔");
         for (const border of ["single", "double"]) {
           assert.equal(menu.focus("new"), true);
           c.write(0, 2, "界".repeat(15));
@@ -207,4 +209,21 @@ for (const theme of ["dark", "light", "blackwhite"])
   assert.ok(row.text.includes(label + "(O)"));
   menu.open("file", "editor");
   assert.deepEqual(menu.popupAnchor(bar, source), ui.rect(4, 1, ui.cells(" 파일(F) "), 1));
+}
+
+{
+  const menu = new ui.Menu([{id:"file",label:"File",mnemonic:"f"},{id:"edit",label:"편집",mnemonic:"e"},
+                            {id:"off",label:"Unavailable",disabled:true}]);
+  assert.deepEqual(menu.barLayout(24).cells.map(c=>c.text), ["File", "편집(E)", "Unavailable"]);
+  assert.equal(menu.barClick(4,24).kind,"");
+  assert.deepEqual(menu.barLayout(9).cells.map(c=>c.id), ["file"]);
+  assert.equal(menu.barClick(8,9).id, "@overflow");
+  assert.equal(menu.handleBar("overflow").id, "@overflow");
+  assert.equal(menu.open("@overflow","editor").kind, "open");
+  assert.equal(menu.overflowOpened, true);
+  assert.equal(menu.focus("file") || menu.focus("off"), false);
+  assert.equal(menu.focused,"edit");
+  assert.equal(menu.handle("activate").returnId,"editor");
+  assert.equal(menu.barClick(0,1).id,"@overflow");
+  assert.equal(menu.barLayout(40).next,false);
 }

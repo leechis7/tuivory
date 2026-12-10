@@ -19,17 +19,17 @@
 
 컴포넌트의 표시·내부 조작은 라이브러리, 실제 화면 조합·전역 키·영역 간 포커스·업무 연결은 앱 책임입니다. 예제는 필수 화면 템플릿이 아닙니다. [컴포넌트와 앱의 책임](../docs/component-boundary.md).
 
-crate 버전은 **0.12.8**이며 루트 `VERSION`과 일치합니다. `rust/v0.12.8` Git 태그로 사용합니다. [릴리스 안내](../docs/release-0.12.8.md).
+crate 버전은 **0.12.9**이며 루트 `VERSION`과 일치합니다. `rust/v0.12.9` Git 태그로 사용합니다. [릴리스 안내](../docs/release-0.12.9.md).
 
 공통 컴포넌트 모델·후보 토큰·스타일 코어, 선택적 Ratatui 렌더러와 DB 없는 대화형 예제를 제공합니다. 기본 코어는 Rust 1.85 이상(1.85.1 검증), Ratatui 0.30.2 어댑터와 Crossterm 0.29 예제는 Rust 1.88 이상(1.88.0 검증)입니다. 코어와 어댑터는 Go 코드·단말 I/O·DB에 의존하지 않습니다.
 
 ## 사용
 
-버전 0.12.8은 `rust/v0.12.8` Git 태그로 배포하며 crates.io에는 게시하지 않습니다. 외부 프로젝트의 Cargo.toml에서 Git 의존성을 지정하거나 로컬 체크아웃의 rust/를 path 의존성으로 사용합니다.
+버전 0.12.9은 `rust/v0.12.9` Git 태그로 배포하며 crates.io에는 게시하지 않습니다. 외부 프로젝트의 Cargo.toml에서 Git 의존성을 지정하거나 로컬 체크아웃의 rust/를 path 의존성으로 사용합니다.
 
 ```toml
 [dependencies]
-tuivory = { git = "https://github.com/leechis7/tuivory", tag = "rust/v0.12.8" }
+tuivory = { git = "https://github.com/leechis7/tuivory", tag = "rust/v0.12.9" }
 # Ratatui 사용 시 features = ["ratatui"] 추가
 ```
 
@@ -57,7 +57,7 @@ fn main() -> Result<(), tuivory::Error> {
 - `TokenDocument::candidate()`: crate 내부에 포함한 공통 JSON 읽기.
 - `TokenDocument::from_json()`: 형식·역할·프로필·색상 범위·참조 RGB·굵기·필드와 중복 키 검사.
 - `tokens()`: 독립된 원시 팔레트. `palette()`와 `style(role)`: ANSI 인덱스와 RGB를 구분한 전경·배경·굵기 값.
-- 0.12.8은 12개 팔레트에 각각 22개 역할을 제공합니다. 새 역할은 `menu.surface`, `menu.selection`, `menu.disabled`입니다. 이 역할이 없는 기존 사용자 팔레트에서는 각각 일반 배경, 선택, 비활성 글자와 메뉴 배경을 사용합니다.
+- 0.12.9은 12개 팔레트에 각각 22개 역할을 제공합니다. 새 역할은 `menu.surface`, `menu.selection`, `menu.disabled`입니다. 이 역할이 없는 기존 사용자 팔레트에서는 각각 일반 배경, 선택, 비활성 글자와 메뉴 배경을 사용합니다.
 
 공통 후보 JSON은 Go의 실제 LazyOra 추출 스타일과 별도 데이터입니다. 이 crate의 값이 Go 위젯 스타일 전체와 같다는 의미는 아닙니다. 앱 데이터·포커스·선택·스크롤·이벤트는 호스트가 소유합니다. 공통 트리·탭 등 복합 컴포넌트 개선은 TVR-7에서 관리하며 실제 LazyBeaver 앱 적용은 아직 검증하지 않았습니다.
 
@@ -119,7 +119,7 @@ make build-rust
 
 공통 원본은 [design/tokens](https://github.com/leechis7/tuivory/blob/main/design/tokens/README.md)입니다. `src/data/candidate.json`은 `python3 tools/export_tokens.py`로 생성한 배포용 사본이며 수동 편집하지 않습니다. `include_str!`로 포함하므로 외부 Rust 프로젝트에 design/이나 생성 도구가 필요하지 않습니다.
 
-현재 Cargo 버전은 0.12.8이며 Git 배포를 위해 `publish = false`를 유지합니다. crates.io 게시는 수행하지 않았습니다. [라이선스](LICENSE) · [출처 고지](NOTICE.md)
+현재 Cargo 버전은 0.12.9이며 Git 배포를 위해 `publish = false`를 유지합니다. crates.io 게시는 수행하지 않았습니다. [라이선스](LICENSE) · [출처 고지](NOTICE.md)
 
 ## 공통 Tree
 
@@ -147,7 +147,7 @@ make build-rust
 
 [공통 메뉴](../docs/menus.md): Go/Rust 계층·메뉴 바·뒤로가기·단축키/비활성·팝업·호출 문맥 요청과 DB 없는 한영 실행 예제. 0.5.0에 포함합니다.
 
-0.12.8부터 `menu.popup_border = tuivory::menu::MenuPopupBorder::Double`로 입력 포커스와 독립적인 이중선을 선택합니다. 기본은 단일선이며 ASCII 모드는 두 설정에서 모두 `+-|`를 사용합니다. 한글에서는 `파일(F)`로 표시하고 영문에서는 <u>F</u>ile처럼 해당 글자에 밑줄을 긋습니다. `menu.popup_anchor(bar, source)`는 메뉴 바에서 연 팝업을 현재 표시된 항목에 맞추고, 문맥 메뉴의 하위 단계에서는 호출 위치를 유지합니다. [메뉴 표시 규칙](../docs/menus.md).
+0.12.8부터 `menu.popup_border = tuivory::menu::MenuPopupBorder::Double`로 입력 포커스와 독립적인 이중선을 선택합니다. 0.12.9는 이중선이 기본이며, 단일선은 `MenuPopupBorder::Single`로 선택합니다. ASCII 모드는 두 설정에서 모두 `+-|`를 사용합니다. 한글에서는 `파일(F)`로 표시하고 영문에서는 <u>F</u>ile처럼 해당 글자에 밑줄을 긋습니다. `menu.popup_anchor(bar, source)`는 메뉴 바에서 연 팝업을 현재 표시된 항목에 맞추고, 문맥 메뉴의 하위 단계에서는 호출 위치를 유지합니다. [메뉴 표시 규칙](../docs/menus.md).
 
 0.5.0의 TextOnSurface / Styles::text_on_surface 및 ControlStyleOnSurface / Styles::control_on_surface로 평문을 실제 바탕에 연결하고 대비를 보정합니다. 원본 토큰과 raw 스타일은 유지하며 명시적 상태/사용자 배경은 보존합니다. [한영 표면 디자인 가이드](../design/surfaces.md).
 

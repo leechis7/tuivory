@@ -32,23 +32,27 @@ C는 `tui_menu_free`로 해제합니다. `tui_menu_title`의 문자열은 `tui_s
 
 팝업 그리기 함수는 클릭 판정에 사용할 내용 영역을 반환합니다. 기본 여백은 한 칸이며 좁은 창에서는 줄입니다. C와 Java는 여백을 명시합니다. 아래 다섯 SDK는 0.12.8부터 메뉴 전용 색·한글 괄호 및 영문 밑줄 단축문자·선택형 이중선을 제공합니다. 0.12.7까지의 패키지는 기존 색, 단축문자 앞 공백, 단일선을 사용합니다.
 
-SDK | 팝업 이중선 설정
+SDK | 팝업 단일선 설정
 --- | ---
-Python | `menu.draw_popup(canvas, area, title, border="double")`
-TypeScript / JavaScript | `menu.drawPopup(canvas, area, title, 1, false, "double")`
-C | `tui_menu_draw_popup_with_border(menu, canvas, area, title, 1, false, TUI_MENU_BORDER_DOUBLE, &content)`
-C++ | `menu.draw_popup(canvas, area, title, 1, false, MenuBorder::Double)`
-Java | `menu.drawPopup(canvas, area, title, 1, false, MenuBorder.DOUBLE)`
+Python | `menu.draw_popup(canvas, area, title, border="single")`
+TypeScript / JavaScript | `menu.drawPopup(canvas, area, title, 1, false, "single")`
+C | `tui_menu_draw_popup_with_border(menu, canvas, area, title, 1, false, TUI_MENU_BORDER_SINGLE, &content)`
+C++ | `menu.draw_popup(canvas, area, title, 1, false, MenuBorder::Single)`
+Java | `menu.drawPopup(canvas, area, title, 1, false, MenuBorder.SINGLE)`
 
-기존 호출은 단일선을 그립니다. 테두리 설정은 포커스와 독립적이고 ASCII 모드에서는 두 설정 모두 ASCII 테두리가 됩니다. 메뉴가 빈칸까지 채우고 일반·선택·비활성을 공통 색으로 구분합니다. 메뉴 바 팝업은 현재 항목의 셀 범위, 문맥 팝업은 호출 위치에 맞춥니다. [메뉴 동작](menus.md) · [선택적 그림자](language-popups.md)
+0.12.9는 이중선이 기본입니다. 단일선을 지정하면 0.12.8과 같은 기본 모양을 사용할 수 있습니다. 테두리 설정은 포커스와 독립적이고 ASCII 모드에서는 두 설정 모두 ASCII 테두리가 됩니다. 메뉴가 빈칸까지 채우고 일반·선택·비활성을 공통 색으로 구분합니다. 메뉴 바 팝업은 현재 항목의 셀 범위, 문맥 팝업은 호출 위치에 맞춥니다. [메뉴 동작](menus.md) · [선택적 그림자](language-popups.md)
 
 위치 계산은 anchor 아래를 우선하고 공간이 부족하면 위로 뒤집은 뒤 viewport 안으로 제한합니다. 크기를 다시 계산하면 최신 반환 영역으로 클릭 좌표도 갱신해야 합니다. 긴 항목은 `~`로 생략하고 단축키·하위 메뉴 표시는 오른쪽에 배치합니다. 메뉴바는 넘침 화살표와 선택 항목 가시성을 제공합니다.
+
+창이 좁아지면 메뉴 바는 항목 사이 여백을 먼저 한 칸으로 줄입니다. 그래도 공간이 모자라면 남은 메뉴를 `>`로 열 수 있고 메뉴 바에는 온전한 라벨만 남습니다. `>` 클릭이나 메뉴 바의 `overflow` 동작은 ID가 `@overflow`인 `open_request`를 반환합니다. 앱은 이 ID와 실제 복귀 대상을 기존 `open` 호출에 넘기고 메뉴 바 앵커로 팝업을 배치합니다. 창을 다시 넓히면 원래 여백과 순서가 복원됩니다. 이미 열린 넘침 메뉴는 닫히거나 항목 원본이 갱신될 때까지 열 당시 항목을 유지합니다. 예제는 `>` 키도 같은 동작에 연결합니다. 이 변경은 0.12.9부터 사용할 수 있습니다.
+
+넘침 팝업의 제목은 Python의 `overflow_opened`, TS/JS의 `overflowOpened`, C의 `tui_menu_overflow_opened`, C++의 `overflow_opened()`, Java의 `overflowOpened()`를 참고해 지정할 수 있습니다.
 
 ## 실행 예제와 검증
 
 언어별 통합 예제에서 `--demo menu` 또는 `--demo context-menu`를 선택합니다. `--lang ko|en --theme dark|light|blackwhite --colors 8|16|256|truecolor --ascii`를 공통으로 제공합니다. Python·JS·C·C++ 예제는 F10 토글·Shift+F10·우클릭 위치의 문맥 메뉴·방향키·Enter·Escape를 연결합니다. Java는 일반 JVM 줄 입력으로 `down`, `activate`, `cancel`, `f10`, `context 52 14`, `insert Z`, `quit`을 Enter로 실행합니다. Java 줄 입력을 raw 마우스 지원으로 표현하지 않습니다.
 
-메뉴 예제는 기본 단일선을, 문맥 메뉴 예제는 이중선을 사용합니다. 예제의 `+`는 팝업 호출 위치입니다. 열린 동안 배경 편집기에 입력/클릭을 전달하지 않으며 닫으면 편집기의 실제 커서를 복원합니다. 팝업 아래 두 칸 문자 배경은 테두리 양쪽 클리핑을 검사하기 위한 DB 없는 데이터입니다.
+메뉴와 문맥 메뉴 예제는 기본 이중선을 사용합니다. 예제의 `+`는 팝업 호출 위치입니다. 열린 동안 배경 편집기에 입력/클릭을 전달하지 않으며 닫으면 편집기의 실제 커서를 복원합니다. 팝업 아래 두 칸 문자 배경은 테두리 양쪽 클리핑을 검사하기 위한 DB 없는 데이터입니다.
 
 [공유 메뉴 사례](../design/menu-cases.json), 잘못된 원본의 원자성, 좁은 행·메뉴바·위치, 12팔레트, C/C++ 메모리 검사·정적 외부 적용 앱·JAR·wheel/npm과 실제 PTY 출력을 검사합니다. [검증 기록](evidence/language-menu-results.json)은 로컬·CI·dev 병합·제품 게시를 구분합니다.
 

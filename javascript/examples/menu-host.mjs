@@ -162,10 +162,9 @@ export class MenuDemo {
           local = this.menu.drawPopup(
             child,
             ui.rect(0, 0, child.width, child.height),
-            this.menu.title() || (this.en ? "Context menu" : "문맥 메뉴"),
+            this.menu.title() || (this.menu.overflowOpened ? (this.en ? "More menus" : "더 많은 메뉴") : (this.en ? "Context menu" : "문맥 메뉴")),
             1,
             ascii,
-            this.context && !this.shadowDemo ? "double" : "single",
           );
         },
         ascii,
@@ -191,6 +190,14 @@ export class MenuDemo {
             : 0;
       this.content=ui.rect();
       return;
+    }
+    if (command === ">") {
+      const request = this.menu.handleBar("overflow");
+      if (request.kind === "open_request") {
+        this.anchor = null;
+        this.open(request.id);
+        return;
+      }
     }
     if (action === "f10") {
       if (this.menu.opened) this.sync(this.menu.close());

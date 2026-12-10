@@ -254,7 +254,11 @@ impl App {
             self.popup = Rect::new(r.x as u16, r.y as u16, r.width as u16, r.height as u16);
             let mut title = self.menu.title();
             if title.is_empty() {
-                title = tr(self.en, "문맥 메뉴", "Context menu")
+                title = if self.menu.overflow_opened() {
+                    tr(self.en, "더 많은 메뉴", "More menus")
+                } else {
+                    tr(self.en, "문맥 메뉴", "Context menu")
+                }
             };
             self.inner = self
                 .styles
@@ -442,6 +446,12 @@ pub fn run(arguments: Vec<String>) -> Result<(), Box<dyn Error>> {
                     _ => (),
                 }
                 if let KeyCode::Char(c) = k.code {
+                    if c == '>' {
+                        if let Some(e) = app.menu.handle_bar("overflow", "") {
+                            app.emit(Some(e));
+                            continue;
+                        }
+                    }
                     if k.modifiers.contains(KeyModifiers::ALT) {
                         let e = app.menu.handle_bar("mnemonic", &c.to_string());
                         app.emit(e);

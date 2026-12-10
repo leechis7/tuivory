@@ -112,14 +112,14 @@ public:
                                    size.second + 4, options);
       auto title = menu_.title();
       auto caption =
-          title.empty() ? (en_ ? "Context menu" : "문맥 메뉴") : title;
+          title.empty() ? (menu_.overflow_opened() ? (en_ ? "More menus" : "더 많은 메뉴")
+                                                  : (en_ ? "Context menu" : "문맥 메뉴")) : title;
       Rect local;
       auto layout = Shadow(options).draw(
           c, place.bounds,
           [&](Canvas &child) {
             local = menu_.draw_popup(child, {0, 0, child.width, child.height},
-                                     caption, 1, ascii, context_ && !shadow_demo_
-                                         ? MenuBorder::Double : MenuBorder::Single);
+                                     caption, 1, ascii);
           },
           ascii);
       content_ = {layout.card.x + local.x, layout.card.y + local.y, local.width,
@@ -136,6 +136,14 @@ public:
                                           : 0;
       content_ = {};
       return;
+    }
+    if (command == ">") {
+      auto request = menu_.handle_bar("overflow");
+      if (request.kind == "open_request") {
+        anchor_.reset();
+        open(request.id);
+        return;
+      }
     }
     if (action == "f10") {
       if (menu_.opened())

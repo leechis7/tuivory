@@ -1,6 +1,9 @@
 package tuivory
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 func menuMnemonicIndex(i MenuItem) int {
 	if i.Mnemonic == "" || strings.IndexFunc(i.Label, func(r rune) bool { return r > 127 }) >= 0 {
@@ -64,7 +67,7 @@ func (m *Menu) rows() []MenuItem {
 	if m.backAllowed() {
 		rows = append(rows, MenuItem{ID: "@back", Label: m.BackLabel}, MenuItem{Separator: true})
 	}
-	for _, id := range m.children[m.parent()] {
+	for _, id := range m.popupChildren(m.parent()) {
 		rows = append(rows, m.items[m.index[id]])
 	}
 	return rows
@@ -164,60 +167,63 @@ func (m *Menu) Layout(width, height int, ascii bool) []ComponentLine {
 	}
 	return out
 }
+
+// BarLayout compacts padding before moving whole items behind the right-edge overflow control.
 func (m *Menu) BarLayout(width int) MenuBarLayout {
-	out := MenuBarLayout{}
+	var out MenuBarLayout
+	m.barOverflow = nil
 	width = min(65535, max(0, width))
-	if width < 3 {
+	if width == 0 {
 		return out
 	}
-	roots := m.children[""]
-	ids := make([]string, 0, len(roots))
-	for _, id := range roots {
-		if !m.items[m.index[id]].Separator {
-			ids = append(ids, id)
+	var items []MenuBarCell
+	compactWidth := 0
+	for _, id := range m.children[""] {
+		item := m.items[m.index[id]]
+		if item.Separator {
+			continue
 		}
-	}
-	if len(ids) == 0 {
-		return out
-	}
-	target := 0
-	for n, id := range ids {
-		if id == m.bar {
-			target = n
-		}
-	}
-	size := func(n int) int {
-		item := m.items[m.index[ids[n]]]
-		return min(24, gridTextWidth(menuLabel(item))+2)
-	}
-	first, used := target, size(target)
-	for first > 0 {
-		previous := size(first - 1)
-		if used+previous > width-2 {
-			break
-		}
-		used += previous
-		first--
-	}
-	x := 1
-	last := first
-	for n := first; n < len(ids) && x < width-1; n++ {
-		i := m.items[m.index[ids[n]]]
-		w := min(size(n), width-1-x)
-		role := "menu.surface"
-		focused := i.ID == m.bar
-		if focused {
+		text := cleanTreeText(menuLabel(item))
+		w := max(1, gridTextWidth(text))
+		role, focused := "menu.surface", id == m.bar
+		if item.Disabled {
+			role = "menu.disabled"
+		} else if focused {
 			role = "menu.selection"
 		}
-		if i.Disabled {
-			role = "menu.disabled"
-		}
-		out.Cells = append(out.Cells, MenuBarCell{i.ID, CellText(" "+menuLabel(i)+" ", w), role, x, w, focused})
-		x += w
-		last = n + 1
+		items = append(items, MenuBarCell{id, text, role, 0, w, focused})
+		compactWidth += w + 1
 	}
-	out.Previous = first > 0
-	out.Next = last < len(ids)
+	if len(items) == 0 {
+		return out
+	}
+	compactWidth--
+	padded := compactWidth+len(items)+3 <= width
+	x, limit := 0, width
+	if padded {
+		x = 1
+	} else if compactWidth > width {
+		limit = width - 2
+	}
+	for n, item := range items {
+		if padded {
+			item.Text = " " + item.Text + " "
+			item.Width += 2
+		}
+		if item.Width > limit-x {
+			for _, hidden := range items[n:] {
+				m.barOverflow = append(m.barOverflow, hidden.ID)
+			}
+			break
+		}
+		item.Start = x
+		out.Cells = append(out.Cells, item)
+		x += item.Width
+		if !padded {
+			x++
+		}
+	}
+	out.Next = len(m.barOverflow) > 0
 	return out
 }
 func (m *Menu) BarClick(x, width int) MenuEvent {
@@ -226,7 +232,7 @@ func (m *Menu) BarClick(x, width int) MenuEvent {
 		return m.HandleBar("previous", "")
 	}
 	if x == width-1 && l.Next {
-		return m.HandleBar("next", "")
+		return m.HandleBar("overflow", "")
 	}
 	for _, c := range l.Cells {
 		if x >= c.Start && x < c.Start+c.Width && m.usable(c.ID, "") {
@@ -240,10 +246,17 @@ func (m *Menu) BarClick(x, width int) MenuEvent {
 // PopupAnchor uses the open menu bar item's visible cell range. A context menu
 // and its submenus remain anchored to source, as does a menu with no visible bar item.
 func (m *Menu) PopupAnchor(bar, source CellRect) CellRect {
-	if !m.opened || m.context || len(m.path) == 0 || bar.Height <= 0 {
+	if !m.opened || bar.Height <= 0 {
 		return source
 	}
-	for _, cell := range m.BarLayout(bar.Width).Cells {
+	layout := m.BarLayout(bar.Width)
+	if bar.Width > 0 && (m.OverflowOpened() || (layout.Next && !m.context && len(m.path) > 0 && slices.Contains(m.barOverflow, m.path[0]))) {
+		return CellRect{X: bar.X + bar.Width - 1, Y: bar.Y, Width: 1, Height: 1}
+	}
+	if m.context || len(m.path) == 0 {
+		return source
+	}
+	for _, cell := range layout.Cells {
 		if cell.ID == m.path[0] {
 			return CellRect{X: bar.X + cell.Start, Y: bar.Y, Width: cell.Width, Height: 1}
 		}

@@ -1,4 +1,4 @@
-# Go API — source (0.12.8)
+# Go API — source (0.12.9)
 
 [한국어 (default)](go.md) · **English**
 
@@ -2792,6 +2792,8 @@ func (m *Menu) BarClick(x, width int) MenuEvent
 func (m *Menu) BarFocusedID() string
 
 func (m *Menu) BarLayout(width int) MenuBarLayout
+    BarLayout compacts padding before moving whole items behind the right-edge
+    overflow control.
 
 func (m *Menu) Click(id string) MenuEvent
 
@@ -2815,6 +2817,10 @@ func (m *Menu) Layout(width, height int, ascii bool) []ComponentLine
 func (m *Menu) Open(id, returnID string) MenuEvent
 
 func (m *Menu) Opened() bool
+
+func (m *Menu) OverflowOpened() bool
+    OverflowOpened reports whether the bar’s overflow menu or one of its
+    submenus is open.
 
 func (m *Menu) Path() []string
 
@@ -2890,7 +2896,8 @@ type MenuView struct {
 	PopupBorder MenuBorder
 }
     MenuView uses selection cues independently of focus. Its enclosing PanelView
-    uses PopupBorder and preserves the ASCII fallback in either mode.
+    uses PopupBorder, which NewMenuView defaults to double. Both borders support
+    ASCII.
 
 func NewMenuView(model *Menu, palette Palette, ascii bool, onEvent func(MenuEvent)) (*MenuView, error)
 ```

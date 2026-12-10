@@ -68,8 +68,8 @@ class MenuDemo:
                 nonlocal local
                 local = self.menu.draw_popup(
                     child, Rect(0, 0, child.width, child.height),
-                    self.menu.title() or ('Context menu' if self.en else '문맥 메뉴'),
-                    ascii=ascii, border='double' if self.context and not self.shadow_demo else 'single')
+                    self.menu.title() or (('More menus' if self.en else '더 많은 메뉴') if self.menu.overflow_opened else ('Context menu' if self.en else '문맥 메뉴')),
+                    ascii=ascii)
             layout=Shadow(options).draw(c,placement.bounds,paint,ascii=ascii)
             self.popup=layout.card;self.shadow_layout=layout
             self.content=Rect(layout.card.x+local.x,layout.card.y+local.y,local.width,local.height)
@@ -82,6 +82,12 @@ class MenuDemo:
             self.shadow_index=(self.shadow_index+1)%3 if command=='s'and self.shadow_index<3 else 0 if command=='s'else 3
             self.content=Rect()
             return
+        if command == '>':
+            event = self.menu.handle_bar('overflow')
+            if event.kind == 'open_request':
+                self.anchor = None
+                self.open(event.id)
+                return
         if action == 'f10':
             if self.menu.opened:
                 self.sync(self.menu.close())

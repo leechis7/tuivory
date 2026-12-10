@@ -106,7 +106,9 @@ func testMenuPresentation(t *testing.T, p ui.Palette, locale string, ascii bool)
 	panel, _ := ui.NewPanelView(view, p)
 	title := "[red]" + strings.Repeat(file+"한", 6)
 	panel.SetTitle(title)
-	view.PopupBorder = ui.MenuBorderDouble
+	if view.PopupBorder != ui.MenuBorderDouble {
+		t.Fatal("menu view did not default to double border")
+	}
 	panel.SetRect(2, 3, 26, 8)
 	screen := drawingScreen(t)
 	screen.SetSize(46, 13)
@@ -167,6 +169,18 @@ func testMenuPresentation(t *testing.T, p ui.Palette, locale string, ascii bool)
 		check(2+uniseg.StringWidth(clipped), 3, "~", surface)
 	}
 
+	view.PopupBorder = ui.MenuBorderSingle
+	panel.Draw(screen)
+	screen.Show()
+	singleCorner := "┌"
+	if ascii {
+		singleCorner = "+"
+	}
+	check(2, 3, singleCorner, surface)
+	view.PopupBorder = ui.MenuBorderDouble
+	panel.Draw(screen)
+	screen.Show()
+
 	cells := model.BarLayout(42).Cells
 	label := " " + file + " "
 	if locale == "ko" {
@@ -213,17 +227,18 @@ func testMenuPresentation(t *testing.T, p ui.Palette, locale string, ascii bool)
 		bar.Draw(screen)
 		screen.Show()
 		layout := model.BarLayout(width)
-		cell := layout.Cells[len(layout.Cells)-1]
-		for _, visible := range layout.Cells {
-			if visible.ID == "edit" {
-				cell = visible
+		want := ui.CellRect{X: 2 + width - 1, Y: 0, Width: 1, Height: 1}
+		wantID := "@overflow"
+		for _, cell := range layout.Cells {
+			if cell.ID == "edit" {
+				want = ui.CellRect{X: 2 + cell.Start, Y: 0, Width: cell.Width, Height: 1}
+				wantID = cell.ID
 			}
 		}
 		anchor := model.PopupAnchor(ui.CellRect{X: 2, Width: width, Height: 1}, source)
-		r := ui.MenuPlacement(anchor, ui.CellRect{X: 2, Width: width, Height: 12}, min(6, width), 5)
-		click(bar, r.X, 0)
-		if anchor.X != 2+cell.Start || anchor.Width != cell.Width || r.X != anchor.X || r.Y != 1 || event.ID != "edit" {
-			t.Fatal("resized anchor and hit region diverged", r, event)
+		click(bar, anchor.X, 0)
+		if anchor != want || event.ID != wantID {
+			t.Fatal("resized anchor and hit region diverged", anchor, want, event)
 		}
 	}
 	// Open a nested group from a context menu and return focus to its source.
@@ -291,22 +306,129 @@ func TestMenuBarOverflowIgnoresSeparators(t *testing.T) {
 		outputCell(t, screen, 1, 0, left)
 		outputCell(t, screen, width, 0, right)
 	}
-	// Two six-cell items and two gutters fit exactly.
 	check(14, " ", " ")
-	check(8, " ", ">")
-	if e := model.BarClick(7, 8); e.Kind != "focus" || e.ID != "edit" {
-		t.Fatalf("next arrow did not reveal the adjacent item: %+v", e)
+	compact := model.BarLayout(9)
+	if compact.Next || len(compact.Cells) != 2 || compact.Cells[1].Text != "편집" ||
+		compact.Cells[1].Start != compact.Cells[0].Width+1 {
+		t.Fatal("compact menu changed its labels or gap", compact)
 	}
-	check(8, "<", " ")
-	if e := model.BarClick(7, 8); e.Kind != "" {
-		t.Fatalf("trailing separator created a hit target: %+v", e)
+	check(8, "F", ">")
+	if event := model.BarClick(7, 8); event.Kind != "open_request" || event.ID != "@overflow" {
+		t.Fatalf("wrong overflow hit: %+v", event)
 	}
-	if e := model.BarClick(0, 8); e.Kind != "focus" || e.ID != "file" {
-		t.Fatalf("previous arrow did not reveal the adjacent item: %+v", e)
+	if event := model.HandleBar("overflow", ""); event.ID != "@overflow" {
+		t.Fatalf("wrong keyboard overflow request: %+v", event)
 	}
-	// Even when the first item is clipped, its leading separator remains invisible.
-	check(5, " ", ">")
-	if e := model.BarClick(0, 5); e.Kind != "" {
-		t.Fatalf("leading separator created a hit target: %+v", e)
+	model.Open("@overflow", "source")
+	if !model.OverflowOpened() || model.Focus("file") || model.FocusedID() != "edit" {
+		t.Fatal("overflow includes a visible item or skipped the hidden item")
+	}
+	if e := model.Click("edit"); e.Kind != "activate" || e.ReturnID != "source" {
+		t.Fatal("overflow did not restore its caller", e)
+	}
+	check(1, ">", ">")
+	check(14, " ", " ")
+}
+
+func TestMenuBarLazyOraResizeRoundTrip(t *testing.T) {
+	type group struct {
+		id, en, ko, key string
+	}
+	groups := []group{
+		{"file", "File", "파일", "f"}, {"tabs", "SQL tabs", "SQL 탭", "g"},
+		{"edit", "Edit", "편집", "e"}, {"session", "Session", "세션", "s"},
+		{"execute", "Execute", "실행", "x"}, {"view", "View", "보기", "v"},
+		{"tools", "Tools", "도구", "t"}, {"help", "Help", "도움말", "h"},
+	}
+	doc, err := ui.CandidateTokens()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := doc.Palette("dark", "8")
+	if err != nil {
+		t.Fatal(err)
+	}
+	palette, err := ui.Resolve(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, lang := range []string{"en", "ko"} {
+		t.Run(lang, func(t *testing.T) {
+			var items []ui.MenuItem
+			for _, g := range groups {
+				label := g.en
+				if lang == "ko" {
+					label = g.ko
+				}
+				items = append(items, ui.MenuItem{ID: g.id, Label: label, Mnemonic: g.key})
+			}
+			items = append(items, ui.MenuItem{ID: "about", Parent: "help", Label: "About"})
+			model, err := ui.NewMenu(items)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var event ui.MenuEvent
+			view, err := ui.NewMenuBarView(model, palette, func(e ui.MenuEvent) { event = e })
+			if err != nil {
+				t.Fatal(err)
+			}
+			screen := drawingScreen(t)
+			wide := model.BarLayout(120)
+			for _, width := range []int{120, 80, 60, 52, 40, 20, 120} {
+				screen.SetSize(width, 8)
+				view.SetRect(0, 0, width, 1)
+				view.Draw(screen)
+				screen.Show()
+				layout := model.BarLayout(width)
+				for n, cell := range layout.Cells {
+					if cell.ID != wide.Cells[n].ID || strings.TrimSpace(cell.Text) != strings.TrimSpace(wide.Cells[n].Text) {
+						t.Fatalf("width %d clipped or reordered a menu label: %+v", width, layout)
+					}
+				}
+				if width == 120 {
+					if layout.Next || len(layout.Cells) != len(wide.Cells) {
+						t.Fatalf("wide layout did not restore every item: %+v", layout)
+					}
+					for n, cell := range layout.Cells {
+						if cell != wide.Cells[n] {
+							t.Fatalf("wide layout did not restore padding: %+v", layout)
+						}
+					}
+				}
+				if width == 60 && lang == "en" {
+					if layout.Next || len(layout.Cells) != len(groups) || layout.Cells[len(groups)-1].Text != "Help" {
+						t.Fatalf("all English labels should fit at 60 columns with compact padding: %+v", layout)
+					}
+					last := layout.Cells[len(groups)-1]
+					outputCell(t, screen, last.Start, 0, "H")
+					outputCell(t, screen, last.Start+3, 0, "p")
+				}
+				if (width <= 52 || width == 60 && lang == "ko") && !layout.Next {
+					t.Fatalf("width %d should expose overflow: %+v", width, layout)
+				}
+				if !layout.Next {
+					continue
+				}
+				outputCell(t, screen, width-1, 0, ">")
+				for _, method := range []string{"mouse", "keyboard"} {
+					event = ui.MenuEvent{}
+					if method == "mouse" {
+						view.MouseHandler()(ui.MouseLeftClick, ui.NewEventMouse(width-1, 0, ui.Button1, ui.ModNone), func(ui.Primitive) {})
+					} else {
+						view.InputHandler()(ui.NewEventKey(ui.KeyRune, '>', ui.ModNone), func(ui.Primitive) {})
+					}
+					if event.Kind != "open_request" || event.ID != "@overflow" {
+						t.Fatalf("width %d %s did not request overflow: %+v", width, method, event)
+					}
+					model.Open(event.ID, "editor")
+					if opened := model.Click("help"); opened.Kind != "open" {
+						t.Fatalf("width %d %s could not reach the hidden Help menu: %+v", width, method, opened)
+					}
+					if closed := model.Close(); closed.ReturnID != "editor" {
+						t.Fatalf("width %d %s lost the caller: %+v", width, method, closed)
+					}
+				}
+			}
+		})
 	}
 }

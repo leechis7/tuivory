@@ -1,0 +1,15 @@
+{
+  "issue": "TVR-39",
+  "baseline": "0.12.8",
+  "scope": ["Go", "Rust", "Python", "TypeScript/JavaScript", "C", "C++", "Java"],
+  "local_checks": [
+    "Verified the ordinary, compact, and overflowing layouts, wide Korean labels, full mnemonic text, overflow access in one column, disabled input, keyboard requests, mouse hit cells, caller return, and the return to ordinary spacing on widening.",
+    "Go checked rendered menu-bar cells after Show() and popup anchor alignment; Rust checked model layout and menu widget output.",
+    "Replayed the LazyOra menu labels at 120, 80, 60, 52, 40, 20 and 120 columns using Go’s simulation screen. English Help fits with compact padding at 60 columns. Where Help overflows, keyboard and mouse both reach it and preserve the caller ID.",
+    "C, C++, and Java component tests exercised the overflow dispatch and nested command return across two UI languages, twelve palettes, and Unicode/ASCII.",
+    "Python and JavaScript passed four interactive PTY scenarios. Resizing 60 to 10 to 60 columns, keyboard and mouse both opened More menus and activated Edit / Copy.",
+    "Checked the new double-border default and explicit single-border option across the SDKs, including ASCII fallback. Refreshed localized snapshots of menus, menu shadows and overflow."
+  ],
+  "publication": "local source, pending release",
+  "consumer_integration": "Hosts that dispatch only known root IDs must also route the reserved @overflow open request into the same menu model."
+}

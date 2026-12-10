@@ -2,6 +2,12 @@
 
 [한국어 (default)](CHANGELOG.md) · **English**
 
+## 0.12.9
+
+- Menu bars in all seven SDKs reduce item gaps and move whole labels into a keyboard- and mouse-accessible overflow menu. [Menu API](docs/menus.en.md)
+
+- Menu popups default to double borders. All seven SDKs offer an explicit single-border option.
+
 ## 0.12.8
 
 - All seven SDKs give the menu bar and popups their own surface, selection and disabled styles. Korean mnemonics use `파일(F)`, and matching English letters are underlined as in <u>F</u>ile. Drawing, clicks and popup placement use terminal cell widths. Popups accept a focus-independent double border and default to single. [Menu API](docs/menus.en.md)

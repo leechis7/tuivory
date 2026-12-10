@@ -2025,7 +2025,8 @@ export class Menu {
   private context = false;
   returnId = "";
   private bar = "";
-  private barFirst = 0;
+  private barOverflow: string[] = [];
+  private overflow: string[] = [];
   backLabel = "Back";
   emptyLabel = "(empty)";
   private hits: MenuRow[] = [];
@@ -2091,6 +2092,7 @@ export class Menu {
     this.items_ = owned;
     this.index = data.index;
     this.children = data.children;
+    this.barOverflow = [];
     this.focusMap = new Map(
       [...this.focusMap].filter(([p]) => !p || this.index.has(p)),
     );
@@ -2099,6 +2101,7 @@ export class Menu {
     );
     this.hits = [];
     if (!this.usable(this.bar, "")) this.bar = this.first("");
+    if (this.overflow.length) return this.close();
     for (let n = 0; n < this.path_.length; n++) {
       const id = this.path_[n];
       if (
@@ -2131,6 +2134,12 @@ export class Menu {
   private childIds(parent: string): string[] {
     return this.children.get(parent) ?? [];
   }
+  private popupIds(parent: string): string[] {
+    return !parent && this.overflow.length ? this.overflow : this.childIds(parent);
+  }
+  private popupUsable(id: string, parent: string): boolean {
+    return this.usable(id, parent) && (!!parent || !this.overflow.length || this.overflow.includes(id));
+  }
   private parent(): string {
     return this.path_.at(-1) ?? "";
   }
@@ -2148,10 +2157,10 @@ export class Menu {
     const p = this.parent(),
       id = this.focusMap.get(p) ?? "";
     if (id === "@back" && this.backAllowed()) return;
-    if (!this.usable(id, p))
+    if (!this.popupUsable(id, p))
       this.focusMap.set(
         p,
-        this.first(p) || (this.backAllowed() ? "@back" : ""),
+        this.popupIds(p).find(id => this.usable(id, p)) || (this.backAllowed() ? "@back" : ""),
       );
   }
   title(): string {
@@ -2159,28 +2168,33 @@ export class Menu {
       .map((id) => clean(this.index.get(id)!.label ?? ""))
       .join(" / ");
   }
+  get overflowOpened(): boolean { return this.overflow.length > 0; }
   open(id = "", returnId = ""): MenuEvent {
     const path: string[] = [];
-    let at = id;
+    const overflow = id === "@overflow";
+    if (overflow && !this.barOverflow.length) return this.none();
+    let at = overflow ? "" : id;
     while (at) {
       const i = this.index.get(at);
       if (!i || i.disabled || i.separator) return this.none();
       path.unshift(at);
       at = i.parent ?? "";
     }
+    this.overflow = overflow ? this.barOverflow : [];
     this.returnId = returnId;
     this.path_ = path;
     this.hits = [];
     path.forEach((child, n) => this.focusMap.set(n ? path[n - 1] : "", child));
-    this.context = !id;
+    this.context = !id || overflow;
     this.opened = true;
     if (path.length) this.bar = path[0];
-    if (id && !this.childIds(id).length) return this.finish("activate", id);
+    if (id && !overflow && !this.childIds(id).length) return this.finish("activate", id);
     this.reconcile();
     return this.event("open", id);
   }
   private finish(kind: string, id = ""): MenuEvent {
     this.opened = false;
+    this.overflow = [];
     this.path_ = [];
     this.hits = [];
     return this.event(kind, id);
@@ -2199,7 +2213,7 @@ export class Menu {
     if (!this.opened) return false;
     if (
       (id === "@back" && this.backAllowed()) ||
-      this.usable(id, this.parent())
+      this.popupUsable(id, this.parent())
     ) {
       this.focusMap.set(this.parent(), id);
       return true;
@@ -2237,21 +2251,21 @@ export class Menu {
           ? this.none()
           : this.switchRoot(false);
     if (action === "right") {
-      if (this.usable(id, p) && this.childIds(id).length) return this.enter(id);
+      if (this.popupUsable(id, p) && this.childIds(id).length) return this.enter(id);
       return !this.backAllowed() && !this.context
         ? this.switchRoot(true)
         : this.none();
     }
     if (action === "activate") {
       if (id === "@back") return this.back();
-      if (!this.usable(id, p)) return this.none();
+      if (!this.popupUsable(id, p)) return this.none();
       return this.childIds(id).length
         ? this.enter(id)
         : this.finish("activate", id);
     }
     if (action === "mnemonic") {
       if (!/^[a-z0-9]$/i.test(value)) return this.none();
-      for (const candidate of this.childIds(p)) {
+      for (const candidate of this.popupIds(p)) {
         const i = this.index.get(candidate)!;
         if (
           this.usable(candidate, p) &&
@@ -2266,7 +2280,7 @@ export class Menu {
     }
     const ids = [
       ...(this.backAllowed() ? ["@back"] : []),
-      ...this.childIds(p).filter((id) => this.usable(id, p)),
+      ...this.popupIds(p).filter((id) => this.popupUsable(id, p)),
     ];
     if (!ids.length) return this.none();
     let at = Math.max(0, ids.indexOf(id));
@@ -2284,6 +2298,8 @@ export class Menu {
     return this.event("focus", ids[at]);
   }
   handleBar(action: string, value = ""): MenuEvent {
+    if (action === "overflow")
+      return this.barOverflow.length ? { ...this.none(), kind: "open_request", id: "@overflow" } : this.none();
     const ids = this.childIds("").filter((id) => this.usable(id, ""));
     if (!ids.length) return this.none();
     let at = Math.max(0, ids.indexOf(this.bar));
@@ -2348,7 +2364,7 @@ export class Menu {
             { id: "", separator: true },
           ]
         : []),
-      ...this.childIds(this.parent()).map((id) => this.index.get(id)!),
+      ...this.popupIds(this.parent()).map((id) => this.index.get(id)!),
     ];
   }
   private rowPrefix(item: MenuItem, selected: boolean, ascii: boolean): string {
@@ -2471,7 +2487,7 @@ export class Menu {
     });
   }
   /** Paint a host-positioned popup and return its content hit-test rectangle. */
-  drawPopup(c: Canvas, r: Rect, title = "", padding = 1, ascii = false, border: "single" | "double" = "single"): Rect {
+  drawPopup(c: Canvas, r: Rect, title = "", padding = 1, ascii = false, border: "single" | "double" = "double"): Rect {
     if (!this.opened) return rect(r.x, r.y, 0, 0);
     if (border !== "single" && border !== "double") throw new Error("invalid menu border");
     const inner = drawFrame(c, r, title, border === "double", ascii, "menu.surface",
@@ -2493,49 +2509,43 @@ export class Menu {
   }
   barLayout(width: number): MenuBarLayout {
     const out: MenuBarLayout = { cells: [], previous: false, next: false };
+    this.barOverflow = [];
     width = Math.max(0, Math.min(65535, width));
-    if (width < 3) return out;
-    const ids = this.childIds("").filter(
-      (id) => !this.index.get(id)!.separator,
-    );
-    if (!ids.length) return out;
-    const target = Math.max(0, ids.indexOf(this.bar));
-    this.barFirst = Math.min(this.barFirst, target);
-    const size = (n: number) =>
-        Math.min(24, cells(Menu.label(this.index.get(ids[n])!)) + 2),
-      sum = (a: number, b: number) =>
-        ids.slice(a, b + 1).reduce((n, _, offset) => n + size(a + offset), 0);
-    while (this.barFirst < target && sum(this.barFirst, target) > width - 2)
-      this.barFirst++;
-    while (this.barFirst > 0 && sum(this.barFirst - 1, target) <= width - 2)
-      this.barFirst--;
-    let x = 1,
-      last = this.barFirst;
-    for (let n = this.barFirst; n < ids.length; n++) {
-      if (x >= width - 1) break;
-      const i = this.index.get(ids[n])!,
-        w = Math.min(size(n), width - 1 - x),
-        current = i.id === this.bar,
-        role = i.disabled ? "menu.disabled" : current ? "menu.selection" : "menu.surface";
-      out.cells.push({
-        id: i.id,
-        text: clip(" " + Menu.label(i) + " ", w, true),
-        role,
-        start: x,
-        width: w,
-        focused: current,
-      });
-      x += w;
-      last = n + 1;
+    if (!width) return out;
+    const items = this.childIds("").filter(id => !this.index.get(id)!.separator).map(id => {
+      const item = this.index.get(id)!;
+      const text = clean(Menu.label(item)), focused = id === this.bar;
+      const role = item.disabled ? "menu.disabled" : focused ? "menu.selection" : "menu.surface";
+      return { id, text, focused, role, start: 0, width: Math.max(1, cells(text)) };
+    });
+    const compact = items.reduce((total, item) => total + item.width + 1, 0) - 1;
+    const padded = compact + items.length + 3 <= width;
+    let x = padded ? 1 : 0;
+    const limit = compact > width ? width - 2 : width;
+    for (const [n, item] of items.entries()) {
+      if (padded) {
+        item.text = " " + item.text + " ";
+        item.width += 2;
+      }
+      if (x + item.width > limit) {
+        this.barOverflow = items.slice(n).map(hidden => hidden.id);
+        break;
+      }
+      item.start = x;
+      out.cells.push(item);
+      x += item.width + (padded ? 0 : 1);
     }
-    out.previous = this.barFirst > 0;
-    out.next = last < ids.length;
+    out.next = this.barOverflow.length > 0;
     return out;
   }
   /** Use the open root's visible bar cells, or keep the source anchor. */
   popupAnchor(bar: Rect, source: Rect): Rect {
-    if (this.opened && !this.context && bar.height > 0) {
-      const cell = this.barLayout(bar.width).cells.find(c => c.id === this.path_[0]);
+    if (!this.opened || bar.height <= 0) return source;
+    const layout = this.barLayout(bar.width);
+    if (bar.width > 0 && (this.overflowOpened || (layout.next && !this.context && this.barOverflow.includes(this.path_[0]))))
+      return rect(bar.x + bar.width - 1, bar.y, 1, 1);
+    if (!this.context) {
+      const cell = layout.cells.find(c => c.id === this.path_[0]);
       if (cell) return rect(bar.x + cell.start, bar.y, cell.width, 1);
     }
     return source;
@@ -2544,7 +2554,7 @@ export class Menu {
     if (x < 0 || x >= width) return this.none();
     const l = this.barLayout(width);
     if (x === 0 && l.previous) return this.handleBar("previous");
-    if (x + 1 === width && l.next) return this.handleBar("next");
+    if (x + 1 === width && l.next) return this.handleBar("overflow");
     for (const c of l.cells)
       if (x >= c.start && x < c.start + c.width && this.usable(c.id, "")) {
         this.bar = c.id;
@@ -2573,10 +2583,15 @@ export class Menu {
         cell.width,
         false,
       );
-      this.drawMnemonic(c, r.x + cell.start, r.y, this.index.get(cell.id)!, cell.role, cell.text, 1);
+      const item = this.index.get(cell.id)!;
+      const padding = (cell.width - Math.max(1, cells(Menu.label(item)))) / 2;
+      this.drawMnemonic(c, r.x + cell.start, r.y, item, cell.role, cell.text, padding);
     }
     if (l.previous) c.write(r.x, r.y, "<", "menu.surface", false, 1);
-    if (l.next) c.write(r.x + r.width - 1, r.y, ">", "menu.surface", false, 1);
+    if (l.next) {
+      const role = this.overflowOpened || this.barOverflow.includes(this.bar) ? "menu.selection" : "menu.surface";
+      c.write(r.x + r.width - 1, r.y, ">", role, false, 1);
+    }
   }
 }
 export function menuPlacement(

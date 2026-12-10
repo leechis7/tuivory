@@ -191,7 +191,11 @@ func Run(args []string) {
 		right.ASCII = *ascii
 		title := menu.Title()
 		if title == "" {
-			title = tr("문맥 메뉴", "Context menu")
+			if menu.OverflowOpened() {
+				title = tr("더 많은 메뉴", "More menus")
+			} else {
+				title = tr("문맥 메뉴", "Context menu")
+			}
 		}
 		popup.SetTitle(title)
 		for _, v := range []*ui.WidgetTextView{header, status, hints, preview} {
@@ -278,6 +282,12 @@ func Run(args []string) {
 				emit(menu.Open(id, origin))
 			}
 			return nil
+		}
+		if e.Key() == ui.KeyRune && e.Rune() == '>' {
+			if request := menu.HandleBar("overflow", ""); request.Kind != "" {
+				emit(request)
+				return nil
+			}
 		}
 		if e.Key() == ui.KeyRune && e.Modifiers()&ui.ModAlt != 0 {
 			emit(menu.HandleBar("mnemonic", string(e.Rune())))

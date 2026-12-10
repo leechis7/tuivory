@@ -3,8 +3,8 @@ package tuivory_test
 import (
 	"encoding/json"
 	"fmt"
-	tcell "github.com/leechis7/tuivory/go/terminal"
 	ui "github.com/leechis7/tuivory/go"
+	tcell "github.com/leechis7/tuivory/go/terminal"
 	tview "github.com/leechis7/tuivory/go/ui"
 	"github.com/rivo/uniseg"
 	"os"
@@ -265,7 +265,7 @@ func TestMenuPopupSingleBorderPreservesInputFocus(t *testing.T) {
 					}
 					panel.Draw(s)
 					s.Show()
-					corner := "┌"
+					corner := "╔"
 					if ascii {
 						corner = "+"
 					}

@@ -39,7 +39,8 @@ class Menu {
   std::map<std::string, int> tops_;
   bool opened_ = false, context_ = false;
   std::string caller_, bar_;
-  int bar_first_ = 0, width_ = 0;
+  int width_ = 0;
+  std::vector<std::string> bar_overflow_, overflow_;
   std::vector<MenuRow> hits_;
   static std::string lower(std::string s) {
     for (auto &c : s)
@@ -92,6 +93,13 @@ class Menu {
     auto it = data_.children.find(p);
     return it == data_.children.end() ? std::vector<std::string>{} : it->second;
   }
+  std::vector<std::string> popup_ids(const std::string &parent) const {
+    return parent.empty() && !overflow_.empty() ? overflow_ : children(parent);
+  }
+  bool popup_usable(const std::string &id, const std::string &parent) const {
+    return usable(id, parent) && (!parent.empty() || overflow_.empty() ||
+        std::find(overflow_.begin(), overflow_.end(), id) != overflow_.end());
+  }
   bool usable(const std::string &id, const std::string &p) const {
     auto it = data_.index.find(id);
     if (it == data_.index.end())
@@ -113,8 +121,10 @@ class Menu {
     auto p = parent(), id = focused_id();
     if (id == "@back" && back_allowed())
       return;
-    if (!usable(id, p)) {
-      auto candidate = first(p);
+    if (!popup_usable(id, p)) {
+      std::string candidate;
+      for (const auto &entry : popup_ids(p))
+        if (usable(entry,p)) { candidate = entry; break; }
       focus_[p] = candidate.empty() && back_allowed() ? "@back" : candidate;
     }
   }
@@ -123,6 +133,7 @@ class Menu {
   }
   MenuEvent finish(std::string kind, std::string id = "") {
     opened_ = false;
+    overflow_.clear();
     path_.clear();
     hits_.clear();
     return event(std::move(kind), std::move(id));
@@ -193,7 +204,7 @@ class Menu {
       separator.separator = true;
       out.push_back(separator);
     }
-    for (const auto &id : children(parent()))
+    for (const auto &id : popup_ids(parent()))
       out.push_back(items_[data_.index.at(id)]);
     return out;
   }
@@ -202,6 +213,7 @@ public:
   std::string back_label = "Back", empty_label = "(empty)";
   explicit Menu(std::vector<MenuItem> items) { set_items(std::move(items)); }
   const std::vector<MenuItem> &items() const { return items_; }
+  bool overflow_opened() const { return !overflow_.empty(); }
   bool opened() const { return opened_; }
   const std::vector<std::string> &path() const { return path_; }
   std::string focused_id() const {
@@ -236,6 +248,8 @@ public:
     hits_.clear();
     if (!usable(bar_, ""))
       bar_ = first("");
+    bar_overflow_.clear();
+    if (!overflow_.empty()) return close();
     for (std::size_t n = 0; n < path_.size(); n++)
       if (!usable(path_[n], n ? path_[n - 1] : "") ||
           children(path_[n]).empty())
@@ -246,7 +260,9 @@ public:
   }
   MenuEvent open(std::string id = "", std::string caller = "") {
     std::vector<std::string> path;
-    auto at = id;
+    bool overflow = id == "@overflow";
+    if (overflow && bar_overflow_.empty()) return {};
+    auto at = overflow ? std::string{} : id;
     while (!at.empty()) {
       auto it = data_.index.find(at);
       if (it == data_.index.end())
@@ -257,16 +273,17 @@ public:
       path.insert(path.begin(), at);
       at = i.parent;
     }
+    overflow_ = overflow ? bar_overflow_ : std::vector<std::string>{};
     caller_ = std::move(caller);
     path_ = std::move(path);
     hits_.clear();
     for (std::size_t n = 0; n < path_.size(); n++)
       focus_[n ? path_[n - 1] : ""] = path_[n];
-    context_ = id.empty();
+    context_ = id.empty() || overflow;
     opened_ = true;
     if (!path_.empty())
       bar_ = path_.front();
-    if (!id.empty() && children(id).empty())
+    if (!id.empty() && !overflow && children(id).empty())
       return finish("activate", id);
     reconcile();
     return event("open", id);
@@ -284,7 +301,7 @@ public:
   bool focus(const std::string &id) {
     if (!opened_)
       return false;
-    if ((id == "@back" && back_allowed()) || usable(id, parent())) {
+    if ((id == "@back" && back_allowed()) || popup_usable(id, parent())) {
       focus_[parent()] = id;
       return true;
     }
@@ -305,21 +322,21 @@ public:
              : context_     ? MenuEvent{}
                             : switch_root(false);
     if (action == "right") {
-      if (usable(id, p) && !children(id).empty())
+      if (popup_usable(id, p) && !children(id).empty())
         return enter(id);
       return !back_allowed() && !context_ ? switch_root(true) : MenuEvent{};
     }
     if (action == "activate") {
       if (id == "@back")
         return back();
-      if (!usable(id, p))
+      if (!popup_usable(id, p))
         return {};
       return children(id).empty() ? finish("activate", id) : enter(id);
     }
     if (action == "mnemonic") {
       if (!mnemonic(value))
         return {};
-      for (const auto &candidate : children(p)) {
+      for (const auto &candidate : popup_ids(p)) {
         const auto &i = items_[data_.index.at(candidate)];
         if (usable(candidate, p) && !i.mnemonic.empty() &&
             lower(i.mnemonic) == lower(value)) {
@@ -332,7 +349,7 @@ public:
     std::vector<std::string> ids;
     if (back_allowed())
       ids.push_back("@back");
-    for (const auto &candidate : children(p))
+    for (const auto &candidate : popup_ids(p))
       if (usable(candidate, p))
         ids.push_back(candidate);
     if (ids.empty())
@@ -358,6 +375,8 @@ public:
     return event("focus", ids[at]);
   }
   MenuEvent handle_bar(std::string action, const std::string &value = "") {
+    if (action == "overflow")
+      return bar_overflow_.empty() ? MenuEvent{} : MenuEvent{"open_request", "@overflow", ""};
     auto ids = children("");
     ids.erase(
         std::remove_if(ids.begin(), ids.end(),
@@ -493,7 +512,7 @@ public:
   // The host owns placement/visibility; returned coordinates are used for hits.
   Rect draw_popup(Canvas &c, Rect r, const std::string &title = "",
                   int padding = 1, bool ascii = false) {
-    return draw_popup(c, r, title, padding, ascii, MenuBorder::Single);
+    return draw_popup(c, r, title, padding, ascii, MenuBorder::Double);
   }
   Rect draw_popup(Canvas &c, Rect r, const std::string &title, int padding,
                   bool ascii, MenuBorder border) {
@@ -511,54 +530,47 @@ public:
   }
   MenuBarLayout bar_layout(int width) {
     MenuBarLayout out;
-    width = std::max(0, std::min(65535, width));
-    if (width < 3)
-      return out;
-    auto ids = children("");
-    ids.erase(std::remove_if(ids.begin(), ids.end(),
-                             [&](const std::string &id) {
-                               return items_[data_.index.at(id)].separator;
-                             }),
-              ids.end());
-    if (ids.empty())
-      return out;
-    auto found = std::find(ids.begin(), ids.end(), bar_);
-    int target = found == ids.end() ? 0 : static_cast<int>(found - ids.begin());
-    bar_first_ = std::min(bar_first_, target);
-    auto size = [&](int n) {
-      return std::min(24, cells(label(items_[data_.index.at(ids[n])])) + 2);
-    };
-    auto sum = [&](int a, int b) {
-      int total = 0;
-      for (int n = a; n <= b; n++)
-        total += size(n);
-      return total;
-    };
-    while (bar_first_ < target && sum(bar_first_, target) > width - 2)
-      bar_first_++;
-    while (bar_first_ > 0 && sum(bar_first_ - 1, target) <= width - 2)
-      bar_first_--;
-    int x = 1, last = bar_first_;
-    for (int n = bar_first_; n < static_cast<int>(ids.size()); n++) {
-      if (x >= width - 1)
-        break;
-      const auto &i = items_[data_.index.at(ids[n])];
-      int w = std::min(size(n), width - 1 - x);
-      bool current = i.id == bar_;
-      auto role = i.disabled ? "menu.disabled" : current ? "menu.selection" : "menu.surface";
-      out.cells.push_back(
-          {i.id, clip(" " + label(i) + " ", w, true), role, x, w, current});
-      x += w;
-      last = n + 1;
+    bar_overflow_.clear();
+    width = std::clamp(width, 0, 65535);
+    if (!width) return out;
+    std::vector<MenuBarCell> items;
+    int compact = -1;
+    for (const auto &id : children("")) {
+      const auto &item = items_[data_.index.at(id)];
+      if (item.separator) continue;
+      auto text = clean(label(item));
+      int w = std::max(1, cells(text));
+      bool focused = id == bar_;
+      auto role = item.disabled ? "menu.disabled" : focused ? "menu.selection" : "menu.surface";
+      items.push_back({id, std::move(text), role, 0, w, focused});
+      compact += w + 1;
     }
-    out.previous = bar_first_ > 0;
-    out.next = last < static_cast<int>(ids.size());
+    bool padded = compact + static_cast<int>(items.size()) + 3 <= width;
+    int x = padded ? 1 : 0;
+    int limit = compact > width ? width - 2 : width;
+    for (auto it = items.begin(); it != items.end(); ++it) {
+      auto &item = *it;
+      if (padded) { item.text = " " + item.text + " "; item.width += 2; }
+      if (x + item.width > limit) {
+        for (; it != items.end(); ++it) bar_overflow_.push_back(it->id);
+        break;
+      }
+      item.start = x;
+      x += item.width + (padded ? 0 : 1);
+      out.cells.push_back(std::move(item));
+    }
+    out.next = !bar_overflow_.empty();
     return out;
   }
   Rect popup_anchor(Rect bar, Rect source) {
-    if (!opened_ || context_ || path_.empty() || bar.height <= 0)
-      return source;
-    for (const auto &cell : bar_layout(bar.width).cells)
+    if (!opened_ || bar.height <= 0) return source;
+    auto layout = bar_layout(bar.width);
+    auto anchor_x = [&](int start) { return std::min(bar.x, std::numeric_limits<int>::max() - start) + start; };
+    if (bar.width > 0 && (overflow_opened() || (layout.next && !context_ && !path_.empty() &&
+        std::find(bar_overflow_.begin(),bar_overflow_.end(),path_[0]) != bar_overflow_.end())))
+      return {anchor_x(bar.width - 1), bar.y, 1, 1};
+    if (context_ || path_.empty()) return source;
+    for (const auto &cell : layout.cells)
       if (cell.id == path_.front()) {
         int x = std::min(bar.x, std::numeric_limits<int>::max() - cell.start) + cell.start;
         return {x, bar.y, cell.width, 1};
@@ -572,7 +584,7 @@ public:
     if (x == 0 && l.previous)
       return handle_bar("previous");
     if (x + 1 == width && l.next)
-      return handle_bar("next");
+      return handle_bar("overflow");
     for (const auto &c : l.cells)
       if (x >= c.start && x < c.start + c.width && usable(c.id, "")) {
         bar_ = c.id;
@@ -589,12 +601,16 @@ public:
       c.fill({r.x + cell.start, r.y, cell.width, 1}, cell.role);
       c.write(r.x + cell.start, r.y, cell.text, cell.role, false, cell.width,
               false);
-      draw_mnemonic(c, r.x + cell.start, r.y, items_[data_.index.at(cell.id)], cell.role, cell.text, 1);
+      const auto &item = items_[data_.index.at(cell.id)];
+      const int padding = (cell.width - std::max(1, cells(label(item)))) / 2;
+      draw_mnemonic(c, r.x + cell.start, r.y, item, cell.role, cell.text, padding);
     }
     if (l.previous)
       c.write(r.x, r.y, "<", "menu.surface", false, 1);
     if (l.next)
-      c.write(r.x + r.width - 1, r.y, ">", "menu.surface", false, 1);
+      c.write(r.x + r.width - 1, r.y, ">", overflow_opened() ||
+              std::find(bar_overflow_.begin(), bar_overflow_.end(), bar_) != bar_overflow_.end()
+                ? "menu.selection" : "menu.surface", false, 1);
   }
 };
 inline Rect menu_placement(Rect anchor, Rect viewport, int width, int height) {

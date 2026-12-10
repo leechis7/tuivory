@@ -1,4 +1,4 @@
-# Rust API — source (0.12.8)
+# Rust API — source (0.12.9)
 
 [한국어 (default)](rust.md) · **English**
 
@@ -3218,6 +3218,14 @@ pub fn set_items(&mut self, items: Vec<MenuItem>) -> Result<Option<MenuEvent>, E
 
 
 
+#### tuivory::menu::Menu::overflow_opened
+
+```rust
+pub fn overflow_opened(&self) -> bool;
+```
+
+Whether the bar’s overflow menu or one of its submenus is open.
+
 #### tuivory::menu::Menu::opened
 
 ```rust
@@ -3429,8 +3437,8 @@ pub struct MenuItem {
 
 ```rust
 pub enum MenuPopupBorder {
-    #[default]
     Single,
+    #[default]
     Double,
 }
 ```
@@ -3752,7 +3760,8 @@ Pre-clearing through RowsWidget repairs background glyphs at both edges.
 pub fn new(model: &'a mut Menu, styles: &'a Styles, title: &'a str) -> Self;
 ```
 
-Create a single-border popup with one cell of padding and Unicode drawing.
+Create a menu popup with one cell of padding and Unicode drawing.
+The model defaults to a double border.
 
 #### tuivory::ratatui::MenuPopupWidget::shadow
 

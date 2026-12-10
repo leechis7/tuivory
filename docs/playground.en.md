@@ -82,7 +82,7 @@ Go playground popups/choices use [TVR-14 shared drawing](overlay-drawing.en.md),
 
 ## Focused area borders
 
-Explorer/input/list/grid/token/help areas and normal dialogs use double borders while receiving input, reverting to single borders when focus moves. Preserve input/selection/scroll state; menus retain their configured border (single by default). Go cards/dialogs already inherit tview double focus borders; 0.4.0 aligns explorer/token/help focus colors.
+Explorer/input/list/grid/token/help areas and normal dialogs use double borders while receiving input, reverting to single borders when focus moves. Preserve input/selection/scroll state; menus retain their configured border (double by default from 0.12.9). Go cards/dialogs already inherit tview double focus borders; 0.4.0 aligns explorer/token/help focus colors.
 
 [Explorer](images/playground-explorer-en.svg) · [Grid](images/playground-grid-en.svg) · [Editing dialog](images/playground-edit-en.svg)
 

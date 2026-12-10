@@ -17,7 +17,7 @@ Preserve field, button/button.focus, selection, edited, header, editor, grid.* a
 
 Keep simple Grid UseSurface=false and data surface/highlight options. Go NewGridView and Rust GridWidget preserve role backgrounds. Hosts composing model rows can explicitly use Go RowsView.PreserveBackgrounds or Rust RowsWidget.preserve_backgrounds(). Unknown custom roles are not guessed to be plain text and flattened.
 
-Draw borders on their actual panel surface. Follow [panel rules](../docs/workspace.en.md): double active-area borders, single inactive borders, focus-independent menu borders (single by default, optionally double). Surface styling does not own application-wide focus policy.
+Draw borders on their actual panel surface. Follow [panel rules](../docs/workspace.en.md): double active-area borders, single inactive borders, focus-independent menu borders (double by default, optionally single from 0.12.9). Surface styling does not own application-wide focus policy.
 
 ## Foreground contrast
 

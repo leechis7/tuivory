@@ -40,7 +40,13 @@ static void menu_presentation(const std::string &theme, const std::string &color
   const int boundary = 1 + cells(joined) + 2;
   assert(menu.bar_click(boundary - 1, 40).id == "file");
   assert(menu.bar_click(boundary, 40).id == "edit");
-  assert(menu.bar_layout(7).previous);
+  assert(menu.bar_layout(7).next);
+  assert(menu.bar_click(6,7).id == "@overflow");
+  assert(menu.handle_bar("overflow").id == "@overflow");
+  assert(menu.open("@overflow","editor").kind == "open" && menu.overflow_opened());
+  assert(menu.click_id("edit").kind == "open");
+  assert(menu.click_id("copy").return_id == "editor");
+  assert(menu.bar_click(0,1).id == "@overflow");
   const auto bar = menu.bar_layout(40);
   assert(!bar.previous && bar.cells.size() == 2 && bar.cells[1].start == boundary);
   const Rect source{36, 5, 1, 1}, bar_area{2, 0, 40, 1};
@@ -59,6 +65,8 @@ static void menu_presentation(const std::string &theme, const std::string &color
          rows[0].text.find("Ctrl+O") != std::string::npos);
   const Rect popup{2, 1, 26, 7};
   menu.draw_popup(c, popup, "", 1, ascii);
+  check_cell(2, 1, ascii ? "+" : "╔", "menu.surface");
+  menu.draw_popup(c, popup, "", 1, ascii, MenuBorder::Single);
   check_cell(2, 1, ascii ? "+" : "┌", "menu.surface");
   c.write(1, 2, "한", "editor");
   c.write(27, 2, "한", "editor");
